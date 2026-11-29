@@ -282,6 +282,26 @@ final class WheelhouseMacUITests: XCTestCase {
         XCTAssertTrue(renamed.exists, "the new name is not in the cluster list")
     }
 
+    /// Node details list the node's addresses (Internal IP first) in their own card.
+    func testNodeDetailsShowTheNodeIPs() throws {
+        let app = try launch(["-WHDemoMode"])
+        let nodesLabel = app.outlines["sidebar.tree"].staticTexts.matching(NSPredicate(format: "value == 'Nodes'")).firstMatch
+        if !nodesLabel.waitForExistence(timeout: 10) {
+            let cluster = app.outlines["sidebar.tree"].cells.matching(NSPredicate(format: "label CONTAINS 'collapsed'")).firstMatch
+            if cluster.exists { cluster.disclosureTriangles.firstMatch.click() }
+        }
+        XCTAssertTrue(nodesLabel.waitForExistence(timeout: 10), "no Nodes row in the sidebar")
+        let table = app.tables["Resources"]
+        for _ in 0..<3 where !table.exists { nodesLabel.click(); _ = table.waitForExistence(timeout: 6) }
+        XCTAssertTrue(table.tableRows.firstMatch.waitForExistence(timeout: 15), "the Nodes table is empty")
+        table.tableRows.firstMatch.click()
+        // Each row combines its label and value into one accessibility element.
+        let ip = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Internal IP' OR value == 'Internal IP'")).firstMatch
+        if !ip.waitForExistence(timeout: 10) { print("DETAIL TREE\n", app.windows.firstMatch.debugDescription) }
+        XCTAssertTrue(ip.exists, "node details show no Internal IP")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Addresses' OR value == 'Addresses'")).firstMatch.exists, "no Addresses card")
+    }
+
     /// Quits with ⌘Q, which runs the app's terminate path (it writes the workspace); `terminate()` would kill the app first.
     private func quit(_ app: XCUIApplication) {
         app.typeKey("q", modifierFlags: .command)

@@ -454,7 +454,16 @@ struct NodeSections: View {
         let reqCPU = pods.reduce(0.0) { $0 + $1.spec.containers.compactMap { $0.resources?.requests?.cpuCores }.reduce(0, +) }
         let reqMem = pods.reduce(0.0) { $0 + $1.spec.containers.compactMap { $0.resources?.requests?.memoryBytes }.reduce(0, +) }
         let maxPods = o.string("status.allocatable.pods").flatMap(Int.init) ?? 0
+        let addresses = NodeAddresses.rows(o.array("status.addresses"))
         Group {
+            if !addresses.isEmpty {
+                DetailCard("Addresses") {
+                    ForEach(Array(addresses.enumerated()), id: \.offset) { _, a in
+                        KV(a.label, a.value, mono: true)
+                            .contextMenu { Button { Pasteboard.copy(a.value) } label: { Label("Copy \(a.label)", systemImage: "doc.on.doc") } }
+                    }
+                }
+            }
             DetailCard("Capacity") {
                 capacity("CPU", used: usage?.cpuCores, requested: reqCPU, allocatable: allocCPU, capacity: o.string("status.capacity.cpu").flatMap { Quantity($0).value } ?? 0, fmt: { Quantity.formatCPU(cores: $0) })
                 capacity("Memory", used: usage?.memoryBytes, requested: reqMem, allocatable: allocMem, capacity: o.string("status.capacity.memory").flatMap { Quantity($0).value } ?? 0, fmt: { Quantity.formatBytes($0, binary: preferences.useBinaryUnits) })
@@ -468,7 +477,6 @@ struct NodeSections: View {
                 if let v = o.string("status.nodeInfo.kernelVersion") { KV("Kernel", v, mono: true) }
                 if let v = o.string("status.nodeInfo.containerRuntimeVersion") { KV("Runtime", v, mono: true) }
                 if let v = o.string("status.nodeInfo.architecture") { KV("Architecture", v) }
-                ForEach(Array(o.array("status.addresses").enumerated()), id: \.offset) { _, a in KV(a["type"]?.stringValue ?? "Address", a["address"]?.stringValue ?? "", mono: true) }
             }
             let taints = o.array("spec.taints")
             if !taints.isEmpty {
