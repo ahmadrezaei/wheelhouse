@@ -3216,8 +3216,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.debug.widgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -3850,8 +3850,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.debug;
 				PRODUCT_MODULE_NAME = WheelhouseMac;
 				PRODUCT_NAME = Wheelhouse;
@@ -4091,8 +4091,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.debug.widgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -4172,8 +4172,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac;
 				PRODUCT_MODULE_NAME = WheelhouseMac;
 				PRODUCT_NAME = Wheelhouse;
@@ -4210,8 +4210,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.debug;
 				PRODUCT_MODULE_NAME = WheelhouseMac;
 				PRODUCT_NAME = Wheelhouse;
@@ -4380,8 +4380,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.widgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -4426,8 +4426,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac;
 				PRODUCT_MODULE_NAME = WheelhouseMac;
 				PRODUCT_NAME = Wheelhouse;
@@ -4480,8 +4480,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MAC_BUILD_NUMBER = 1;
-				MAC_MARKETING_VERSION = 1.0.0;
+				MAC_BUILD_NUMBER = 4;
+				MAC_MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ahmadrezaei.wheelhouse.mac.widgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;

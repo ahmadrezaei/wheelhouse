@@ -294,8 +294,8 @@ targets:
         PRODUCT_NAME: Wheelhouse
         PRODUCT_MODULE_NAME: WheelhouseMac
         PRODUCT_BUNDLE_IDENTIFIER: com.ahmadrezaei.wheelhouse.mac
-        MAC_MARKETING_VERSION: "1.0.0"
-        MAC_BUILD_NUMBER: "1"
+        MAC_MARKETING_VERSION: "1.0.1"
+        MAC_BUILD_NUMBER: "4"
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO       # the helm build phases read and write outside the target
         ARCHS: arm64
@@ -391,8 +391,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ahmadrezaei.wheelhouse.mac.widgets
-        MAC_MARKETING_VERSION: "1.0.0"
-        MAC_BUILD_NUMBER: "1"
+        MAC_MARKETING_VERSION: "1.0.1"
+        MAC_BUILD_NUMBER: "4"
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
         ARCHS: arm64
