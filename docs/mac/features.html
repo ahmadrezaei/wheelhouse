@@ -16,6 +16,7 @@
     <li><a href="#deck-terminal">Deck Terminal and Gangway</a></li>
     <li><a href="#chart-room">Chart Room</a></li>
     <li><a href="#survey">Survey</a></li>
+    <li><a href="#operations">Operations</a></li>
     <li><a href="#tides">Tides</a></li>
     <li><a href="#landfall">Landfall</a></li>
     <li><a href="#first-mate">First Mate</a></li>
@@ -40,6 +41,7 @@
   <ul>
     <li>Failed and pending releases are pinned to the top.</li>
     <li>Compare revisions, show values and the manifest, and see whether live objects have drifted from the release.</li>
+    <li>See when one of your repositories has a newer version of an installed chart.</li>
     <li>A badge shows when Flux or Argo CD manages a release, so you do not fight your GitOps tool.</li>
   </ul>
 
@@ -48,6 +50,18 @@
   <ul>
     <li>Scanning is optional and only starts when you ask. If you do not have <code>trivy</code>, Wheelhouse can offer a pinned Trivy download once one is configured in your build; it needs your approval and is checked against a checksum.</li>
     <li>Survey does not read Secret values for its reports, and exports contain findings, not secrets. The one exception is yours to choose: if you turn on &ldquo;Use the cluster&rsquo;s imagePullSecrets&rdquo; for a cluster, the app reads that cluster&rsquo;s pull secrets and gives Trivy only the matching registry&rsquo;s credentials, in a temporary private folder deleted when the scan ends.</li>
+  </ul>
+
+  <h2 id="operations">Operations</h2>
+  <p>Tools for finding out what went wrong and what is about to. They are in the <em>Operations</em> group of a cluster&rsquo;s sidebar, and in the menu of a pod or workload.</p>
+  <ul>
+    <li><strong>What Changed</strong> puts rollouts, edits, Helm releases, restarts, node problems and warnings on one timeline, and suggests possible causes next to a failure. Kubernetes keeps events for about an hour, so older periods show fewer entries.</li>
+    <li><strong>Upgrade Check</strong> shows what to fix before a Kubernetes upgrade: removed APIs still in use, disruption budgets that would block a drain, nodes that are too old. If something could not be checked, it says so instead of &ldquo;Ready&rdquo;.</li>
+    <li><strong>Certificates</strong> lists TLS certificates, when they end and which hosts they do not cover. For clusters you have checked, it can notify you 14, 7 and 1 days before. Only names and end dates are saved, on your Mac.</li>
+    <li><strong>Volume Usage</strong> shows how full each volume is, when its storage driver reports it.</li>
+    <li><strong>Compare Clusters</strong> shows the differences between two clusters or namespaces. It changes nothing. Values that look like secrets are hidden, but one without a telltale name or shape can still be visible.</li>
+    <li><strong>Pod Files</strong> lets you browse, download and upload files in a running container. Uploads ask for confirmation, and read-only clusters refuse them.</li>
+    <li><strong>Debug Container</strong> opens a shell next to a container that has none, and stops after the time you choose.</li>
   </ul>
 
   <h2 id="tides">Tides</h2>
@@ -74,7 +88,8 @@
   <ul>
     <li>It works over a local connection only, between a small helper and the app. There is no network listener.</li>
     <li>Each client you approve gets its own secret. You can see and stop clients in Settings; Crow&rsquo;s Nest shows how many are connected and can stop Beacon.</li>
-    <li>An agent can read. Anything that would change a cluster goes through the same confirmation as your own actions, and you are the one who confirms it.</li>
+    <li>An agent can read resources, logs, events, metrics, Helm releases, GitOps status, security findings, recent changes and the upgrade, certificate and volume checks, on the clusters you pick for it. Secret values stay hidden.</li>
+    <li>If you allow it for a cluster, an agent can also ask to apply, patch, scale, restart, delete, roll back a Helm release or start a GitOps sync. Each request opens the same confirmation as your own actions, and you are the one who confirms it. Production and read-only clusters never take requests.</li>
   </ul>
 
   <h2 id="compass">Compass and the Rail</h2>
