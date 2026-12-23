@@ -89,4 +89,37 @@ struct RiggingViewRef: Codable, Hashable, Sendable {
     var namespace: String?
 }
 
+// MARK: M15
+
+/// Logbook: what changed in a cluster, newest first. `object` narrows it to one workload and what it owns.
+struct LogbookScope: Codable, Hashable, Sendable {
+    var clusterID: ClusterID
+    var namespace: String?
+    var object: ResourceRef?
+}
+
+enum DrydockSection: String, Codable, Hashable, Sendable, CaseIterable { case upgrade, certificates, volumes }
+
+struct DrydockScope: Codable, Hashable, Sendable {
+    var clusterID: ClusterID
+    var section: DrydockSection
+    var namespace: String?
+}
+
+/// Spyglass: one cluster against another. A side that is nil is chosen in the view.
+struct SpyglassScope: Codable, Hashable, Sendable {
+    var left: ClusterID
+    var right: ClusterID?
+    var leftNamespace: String?
+    var rightNamespace: String?
+    /// Compare one object (same kind and name on both sides); nil compares whole namespaces.
+    var object: ResourceRef?
+}
+
+/// Cargo: the files of one container. The path is not saved: a restored pane starts unconnected.
+struct PodFilesRef: Codable, Hashable, Sendable {
+    var pod: ResourceRef
+    var container: String?
+}
+
 // `gitopsApp` carries the Kit `ResourceRef` (clusterID, kind, namespace, name), whose Codable shape is pinned by the golden test.

@@ -69,6 +69,8 @@ public struct HelmChartSummary: Sendable, Hashable, Codable, Identifiable {
     public var home: String?
     public var keywords: [String]
     public var maintainers: [String]
+    /// Source repositories of the newest version; nil in an index cached before they were kept.
+    public var sources: [String]? = nil
     public var id: String { "\(repository)/\(name)" }
 }
 
@@ -221,8 +223,9 @@ public enum HelmRepositories {
             guard case .sequence(let s)? = first["maintainers"] else { return [] }
             return s.compactMap { n in if case .mapping(let m) = n { return string(m, "name") } else { return nil } }
         }()
+        let sources: [String] = { if case .sequence(let s)? = first["sources"] { return s.compactMap { $0.scalar?.string } } else { return [] } }()
         return HelmChartSummary(repository: repository, name: name, latest: latest, versions: versions, description: string(first, "description"),
-                                icon: string(first, "icon"), home: string(first, "home"), keywords: keywords, maintainers: maintainers)
+                                icon: string(first, "icon"), home: string(first, "home"), keywords: keywords, maintainers: maintainers, sources: sources)
     }
 
     /// Case-insensitive search over name, description and keywords; name matches first.

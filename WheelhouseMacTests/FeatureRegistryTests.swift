@@ -50,7 +50,7 @@ struct FeatureRegistryTests {
 struct SidebarCatalogTests {
     @Test func groupOrderIsFixed() {
         #expect(SidebarCatalog.groups.map(\.id) == [.overview, .nodes, .workloads, .config, .network, .storage, .namespaces, .events,
-                                                     .chartRoom, .tides, .survey, .accessControl, .customResources])
+                                                     .chartRoom, .tides, .survey, .drydock, .accessControl, .customResources])
     }
 
     @Test func workloadsListsTheDesignedKindsInOrder() {
@@ -60,7 +60,7 @@ struct SidebarCatalogTests {
     }
 
     @Test func featureGroupsCarryNoKindsButAFeature() {
-        for id in [SidebarGroupID.chartRoom, .tides, .survey] {
+        for id in [SidebarGroupID.chartRoom, .tides, .survey, .drydock] {
             let g = SidebarCatalog.group(id)
             #expect(g.kinds.isEmpty && g.feature != nil)
         }

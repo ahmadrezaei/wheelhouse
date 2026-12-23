@@ -62,7 +62,7 @@ struct ActivityView: View {
                     TableColumn("Cluster") { Text(clusterName($0.entry.cluster)) }.width(min: 80, ideal: 110)
                     TableColumn("Origin") { Text(ActivityLog.label(for: $0.entry.origin)) }.width(min: 70, ideal: 100)
                     TableColumn("Verb") { Text($0.entry.verb) }.width(min: 60, ideal: 80)
-                    TableColumn("Object") { Text($0.entry.object ?? "") }.width(min: 100, ideal: 180)
+                    TableColumn("Object") { Text(Self.objectText($0.entry)) }.width(min: 100, ideal: 180)
                     TableColumn("Result") { Text($0.entry.result).foregroundStyle($0.entry.result == "ok" ? Color.primary : Palette.warningText) }.width(min: 80, ideal: 160)
                     TableColumn("Command (reported by your shell)") { Text($0.entry.commandLine ?? "").font(.system(.body, design: .monospaced)) }
                 }
@@ -80,6 +80,13 @@ struct ActivityView: View {
             await reload()
         }
         .accessibilityIdentifier("activity")
+    }
+
+    /// "namespace/kind/name" when the entry says its namespace.
+    static func objectText(_ entry: ActivityEntry) -> String {
+        guard let object = entry.object else { return "" }
+        guard let namespace = entry.namespace, !object.hasPrefix(namespace + "/") else { return object }
+        return "\(namespace)/\(object)"
     }
 
     private func clusterName(_ id: ClusterID?) -> String { id.map { env.registry.config(for: $0)?.name ?? $0 } ?? "" }

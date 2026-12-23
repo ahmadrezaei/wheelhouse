@@ -33,12 +33,17 @@ extension WorkspaceDestination {
         case .tides(let s): s.clusterID
         case .gitopsApp(let r): r.clusterID
         case .riggingView(let r): r.clusterID
+        case .logbook(let s): s.clusterID
+        case .drydock(let s): s.clusterID
+        case .spyglass(let s): s.left
+        case .podFiles(let r): r.pod.clusterID
         case .helmInstall, .surveyFinding, .landfall, .firstMate, .moorings, .activity, .station: nil
         }
     }
 
     /// Every cluster the destination mentions, mapped through `map` (a nil cluster stays nil).
     func replacingClusters(_ map: (ClusterID) -> ClusterID) -> WorkspaceDestination {
+        func ref(_ r: ResourceRef) -> ResourceRef { var c = r; c.clusterID = map(r.clusterID); return c }
         switch self {
         case .route(let r): return .route(r.replacingClusters(map))
         case .deckTerminal(var s): s.clusterID = s.clusterID.map(map); return .deckTerminal(s)
@@ -48,6 +53,12 @@ extension WorkspaceDestination {
         case .tides(var s): s.clusterID = s.clusterID.map(map); return .tides(s)
         case .gitopsApp(var r): r.clusterID = map(r.clusterID); return .gitopsApp(r)
         case .riggingView(var r): r.clusterID = r.clusterID.map(map); return .riggingView(r)
+        case .logbook(var s): s.clusterID = map(s.clusterID); s.object = s.object.map(ref); return .logbook(s)
+        case .drydock(var s): s.clusterID = map(s.clusterID); return .drydock(s)
+        case .spyglass(var s):
+            s.left = map(s.left); s.right = s.right.map(map); s.object = s.object.map(ref)
+            return .spyglass(s)
+        case .podFiles(var r): r.pod = ref(r.pod); return .podFiles(r)
         case .helmInstall, .surveyFinding, .landfall, .firstMate, .moorings, .activity, .station: return self
         }
     }

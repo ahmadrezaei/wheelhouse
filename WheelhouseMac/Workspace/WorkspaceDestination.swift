@@ -2,7 +2,8 @@ import Foundation
 import WheelhouseKit
 
 /// Every place a pane can show (ARCHITECTURE-MAC §12.2). All cases AND their payload types are declared in M1a and frozen:
-/// later milestones add optional payload fields only, never cases or renames (§15.3).
+/// later milestones add optional payload fields only, never renames (§15.3). Milestone M15 added the last four cases; the encoding of the
+/// earlier ones did not change.
 ///
 /// The encoding is explicit (`{"case": "<name>", "payload": …}`), not synthesized, so it does not depend on Swift's
 /// `_0` conventions. An unknown case from a newer build fails to decode; `WorkspaceStore` (M4a) then keeps that pane's raw JSON
@@ -23,6 +24,10 @@ enum WorkspaceDestination: Codable, Hashable, Sendable {
     case activity
     case station(StationID)
     case riggingView(RiggingViewRef)
+    case logbook(LogbookScope)                          // M15: what changed
+    case drydock(DrydockScope)                          // M15: upgrade check, certificates, volume usage
+    case spyglass(SpyglassScope)                        // M15: compare two clusters
+    case podFiles(PodFilesRef)                          // M15: files of a container
 
     /// The stable name of the case in JSON.
     var caseName: String {
@@ -42,12 +47,16 @@ enum WorkspaceDestination: Codable, Hashable, Sendable {
         case .activity: "activity"
         case .station: "station"
         case .riggingView: "riggingView"
+        case .logbook: "logbook"
+        case .drydock: "drydock"
+        case .spyglass: "spyglass"
+        case .podFiles: "podFiles"
         }
     }
 
     /// Every case name, in declaration order (the golden test checks it matches the samples).
     static let allCaseNames = ["route", "deckTerminal", "chartRoom", "helmRelease", "helmInstall", "survey", "surveyFinding", "tides",
-                               "gitopsApp", "landfall", "firstMate", "moorings", "activity", "station", "riggingView"]
+                               "gitopsApp", "landfall", "firstMate", "moorings", "activity", "station", "riggingView", "logbook", "drydock", "spyglass", "podFiles"]
 
     private enum CodingKeys: String, CodingKey { case `case`, payload }
     private struct ChartRoomPayload: Codable, Hashable { var clusterID: ClusterID; var section: ChartRoomSection }
@@ -73,6 +82,10 @@ enum WorkspaceDestination: Codable, Hashable, Sendable {
         case "activity": self = .activity
         case "station": self = .station(try c.decode(StationID.self, forKey: .payload))
         case "riggingView": self = .riggingView(try c.decode(RiggingViewRef.self, forKey: .payload))
+        case "logbook": self = .logbook(try c.decode(LogbookScope.self, forKey: .payload))
+        case "drydock": self = .drydock(try c.decode(DrydockScope.self, forKey: .payload))
+        case "spyglass": self = .spyglass(try c.decode(SpyglassScope.self, forKey: .payload))
+        case "podFiles": self = .podFiles(try c.decode(PodFilesRef.self, forKey: .payload))
         default:
             throw DecodingError.dataCorruptedError(forKey: .case, in: c, debugDescription: "Unknown destination \"\(name)\"")
         }
@@ -94,6 +107,10 @@ enum WorkspaceDestination: Codable, Hashable, Sendable {
         case .firstMate(let v): try c.encode(v, forKey: .payload)
         case .station(let v): try c.encode(v, forKey: .payload)
         case .riggingView(let v): try c.encode(v, forKey: .payload)
+        case .logbook(let v): try c.encode(v, forKey: .payload)
+        case .drydock(let v): try c.encode(v, forKey: .payload)
+        case .spyglass(let v): try c.encode(v, forKey: .payload)
+        case .podFiles(let v): try c.encode(v, forKey: .payload)
         case .landfall, .moorings, .activity: break
         }
     }

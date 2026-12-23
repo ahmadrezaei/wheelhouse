@@ -75,6 +75,12 @@ public struct HelmReleaseListing: Sendable {
 /// Lists Helm releases from record metadata only (ARCHITECTURE-MAC §5.1).
 public enum HelmReleaseCatalog {
     public static let labelSelector = "owner=helm"
+    /// Kind, namespace, label selector. The only thing the catalog needs from a cluster.
+    public typealias MetadataLister = @Sendable (ResourceKind, String?, String?) async throws -> ObjectMetadataList
+
+    private static func lister(_ client: any KubeClientProtocol) -> MetadataLister {
+        { kind, namespace, selector in try await client.listMetadata(kind: kind, namespace: namespace, labelSelector: selector, limit: nil) }
+    }
 
     /// - Parameter namespace: nil for every namespace.
     ///
@@ -82,9 +88,15 @@ public enum HelmReleaseCatalog {
     /// both (or forbidden for Secrets and nothing in ConfigMaps) is reported as ``HelmListFailure/forbidden(namespace:)``.
     public static func load(client: any KubeClientProtocol, namespace: String?,
                             labelSelector: String = HelmReleaseCatalog.labelSelector) async throws -> HelmReleaseListing {
+        try await load(list: lister(client), namespace: namespace, labelSelector: labelSelector)
+    }
+
+    /// The same, for a caller that holds only read functions (the toolbox).
+    public static func load(list: MetadataLister, namespace: String?,
+                            labelSelector: String = HelmReleaseCatalog.labelSelector) async throws -> HelmReleaseListing {
         var secretsForbidden = false
         do {
-            let secrets = try await client.listMetadata(kind: .secret, namespace: namespace, labelSelector: labelSelector, limit: nil)
+            let secrets = try await list(.secret, namespace, labelSelector)
             let revisions = secrets.items.compactMap { HelmRevisionSummary(meta: $0, storage: .secret) }
             if !revisions.isEmpty { return listing(revisions, storage: .secret) }
         } catch KubeError.forbidden {
@@ -94,7 +106,7 @@ public enum HelmReleaseCatalog {
         var configMapsForbidden = false
         var fromConfigMaps: [HelmRevisionSummary] = []
         do {
-            let maps = try await client.listMetadata(kind: .configMap, namespace: namespace, labelSelector: labelSelector, limit: nil)
+            let maps = try await list(.configMap, namespace, labelSelector)
             fromConfigMaps = maps.items.compactMap { HelmRevisionSummary(meta: $0, storage: .configMap) }
         } catch KubeError.forbidden {
             configMapsForbidden = true
@@ -109,7 +121,11 @@ public enum HelmReleaseCatalog {
 
     /// One release with every revision (the release detail's own load), by the `name` label. nil when it does not exist.
     public static func release(named name: String, namespace: String, client: any KubeClientProtocol) async throws -> HelmReleaseSummary? {
-        let listing = try await load(client: client, namespace: namespace, labelSelector: "\(labelSelector),name=\(name)")
+        try await release(named: name, namespace: namespace, list: lister(client))
+    }
+
+    public static func release(named name: String, namespace: String, list: MetadataLister) async throws -> HelmReleaseSummary? {
+        let listing = try await load(list: list, namespace: namespace, labelSelector: "\(labelSelector),name=\(name)")
         if case .forbidden? = listing.failure {
             throw KubeError.forbidden(verb: "list", resource: "secrets", namespace: namespace, message: "Release storage is not readable in \(namespace).")
         }
@@ -184,12 +200,18 @@ public final class DecodedReleaseCache: @unchecked Sendable {
 
 /// Reads and decodes one revision on demand.
 public struct HelmReleaseReader: Sendable {
-    public var client: any KubeClientProtocol
+    /// Kind, object name, namespace.
+    public typealias Getter = @Sendable (ResourceKind, String, String?) async throws -> JSONValue
+    private let get: Getter
     public var cluster: ClusterID
     public var cache: DecodedReleaseCache
 
     public init(client: any KubeClientProtocol, cluster: ClusterID, cache: DecodedReleaseCache = .shared) {
-        self.client = client
+        self.init(get: { kind, name, namespace in try await client.getRaw(kind, name: name, namespace: namespace) }, cluster: cluster, cache: cache)
+    }
+
+    public init(get: @escaping Getter, cluster: ClusterID, cache: DecodedReleaseCache = .shared) {
+        self.get = get
         self.cluster = cluster
         self.cache = cache
     }
@@ -197,7 +219,7 @@ public struct HelmReleaseReader: Sendable {
     public func read(_ revision: HelmRevisionSummary) async throws -> HelmRelease {
         let key = DecodedReleaseCache.key(cluster: cluster, revision: revision)
         if let hit = cache.release(forKey: key) { return hit }
-        let object = try await client.getRaw(revision.storage.kind, name: revision.objectName, namespace: revision.namespace)
+        let object = try await get(revision.storage.kind, revision.objectName, revision.namespace)
         var release = revision.storage == .secret ? try HelmReleaseCodec.decodeSecret(object) : try HelmReleaseCodec.decodeConfigMap(object)
         // Records written by hand may lack these.
         if release.namespace.isEmpty { release.namespace = revision.namespace }

@@ -27,6 +27,8 @@ struct ReleaseChartInfo: Hashable, Sendable {
     var appVersion: String
     var updated: Date?
     var description: String = ""
+    /// What the release says about its chart, for the update check.
+    var installed: ChartUpdates.Installed?
 }
 
 enum DriftState: Equatable, Sendable {
@@ -50,6 +52,16 @@ final class ReleasesModel {
     private(set) var drift: [String: DriftState] = [:]
     private(set) var knownNamespaces: [String] = []
     private(set) var loadedAt: Date?
+    /// Helm's repository indexes as already downloaded; nothing here reaches the network.
+    private(set) var repositories: HelmRepositorySnapshot?
+    private(set) var updates: [String: ChartUpdates.Result] = [:]
+    var updatesOnly = false
+    /// How many release records one visit reads for the update check; the rest are read as their rows appear.
+    @ObservationIgnored var visitLimit = 200
+    @ObservationIgnored private var visitRemaining = 200
+    private(set) var stoppedAtLimit = false
+    /// Releases whose record was asked for and could not be read or decoded.
+    private(set) var unreadable: Set<String> = []
 
     /// nil = All namespaces (the default).
     var scope: String?
@@ -59,6 +71,8 @@ final class ReleasesModel {
     var selection: String?
 
     @ObservationIgnored private var decoding: Set<String> = []
+    /// The record each row's chart facts were read from: an upgrade writes a new one, and the row is read again.
+    @ObservationIgnored private var chartKeys: [String: String] = [:]
     @ObservationIgnored private var loadGeneration = 0
 
     init(session: ClusterSession, services: ChartRoomServices, scope: String? = nil) {
@@ -74,6 +88,7 @@ final class ReleasesModel {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         return all.filter { r in
             if let ns = namespaceFilter, r.namespace != ns { return false }
+            if updatesOnly, hasRepositories, updates[r.id]?.candidate == nil { return false }
             guard !query.isEmpty else { return true }
             return r.name.lowercased().contains(query) || r.namespace.lowercased().contains(query)
                 || (chartInfo[r.id]?.chart.lowercased().contains(query) ?? false)
@@ -121,15 +136,68 @@ final class ReleasesModel {
 
     func ensureChartInfo(for release: HelmReleaseSummary) async {
         let id = release.id
-        guard chartInfo[id] == nil, !decoding.contains(id) else { return }
+        let key = DecodedReleaseCache.key(cluster: clusterID, revision: release.current)
+        guard chartKeys[id] != key, !decoding.contains(id) else { return }
         decoding.insert(id)
         defer { decoding.remove(id) }
         let reader = HelmReleaseReader(client: session.client, cluster: clusterID, cache: services.releaseCache)
         let revision = release.current
-        guard let decoded = try? await limiter.run({ try await reader.read(revision) }) else { return }
+        guard let decoded = try? await limiter.run({ try await reader.read(revision) }) else {
+            if !Task.isCancelled { unreadable.insert(id) }
+            return
+        }
+        unreadable.remove(id)
         chartInfo[id] = ReleaseChartInfo(chart: "\(decoded.chart.metadata.name)-\(decoded.chart.metadata.version)",
                                          appVersion: decoded.chart.metadata.appVersion ?? "",
-                                         updated: decoded.info.lastDeployed)
+                                         updated: decoded.info.lastDeployed, installed: ChartUpdates.Installed(decoded.chart.metadata))
+        chartKeys[id] = key
+        if let installed = chartInfo[id]?.installed, let indexes = repositories?.indexes {
+            updates[id] = await ChartUpdates.check(all: [id: installed], indexes: indexes)[id]
+        }
+    }
+
+    // MARK: Chart updates
+
+    var hasRepositories: Bool { !(repositories?.indexes.isEmpty ?? true) }
+
+    /// Releases whose chart is not known yet, so the update filter cannot speak for them.
+    var unresolvedCount: Int { listing?.releases.count { chartInfo[$0.id] == nil } ?? 0 }
+
+    func loadRepositories() async {
+        let snapshot = await HelmRepositorySnapshot.load(paths: services.helmPaths, indexCache: services.indexCache)
+        guard !Task.isCancelled else { return }
+        repositories = snapshot
+        if !hasRepositories { updatesOnly = false }
+        let known = chartInfo.compactMapValues(\.installed)
+        let checked = await ChartUpdates.check(all: known, indexes: snapshot.indexes)
+        guard !Task.isCancelled else { return }
+        // Merged: releases read while this ran already have their result.
+        updates.merge(checked.filter { chartInfo[$0.key]?.installed == known[$0.key] }) { $1 }
+    }
+
+    /// The view came on screen: the decode budget starts over.
+    func beginVisit() {
+        visitRemaining = visitLimit
+        stoppedAtLimit = false
+    }
+
+    /// Reads the chart of releases that are not known yet, four at a time and at most ``visitLimit`` per visit. The view runs
+    /// it only while it is visible.
+    func resolveCharts() async {
+        let unknown = (listing?.releases ?? []).filter { chartKeys[$0.id] != DecodedReleaseCache.key(cluster: clusterID, revision: $0.current) }
+        if unknown.count > visitRemaining { stoppedAtLimit = true }
+        let batch = unknown.prefix(visitRemaining)
+        // Taken up front, so a second run of the same visit cannot spend it again.
+        visitRemaining -= batch.count
+        var pending = batch.makeIterator()
+        await withTaskGroup(of: Void.self) { group in
+            func launch() {
+                guard !Task.isCancelled, let release = pending.next() else { return }
+                group.addTask { await self.ensureChartInfo(for: release) }
+            }
+            for _ in 0..<4 { launch() }
+            while await group.next() != nil { launch() }
+        }
     }
 
     func recordDrift(id: String, state: DriftState) { drift[id] = state }

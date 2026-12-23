@@ -151,7 +151,8 @@ final class FirstMateHub {
         let policy = ToolboxPolicy(caller: .firstMate(conversation: id), settings: settings, grants: grants)
         let source = RegistryToolboxSource(registry: registry)
         let redactor = preferences.redactor
-        let runner = ToolboxRunner(toolbox: ClusterToolbox(source: source, policy: policy, redactor: redactor),
+        let runner = ToolboxRunner(toolbox: ClusterToolbox(source: source, policy: policy, redactor: redactor,
+                                                           extensions: ToolboxExtensions.live(registry: registry)),
                                    proposals: ProposalTools(source: source, policy: policy, coordinator: coordinator))
         let session = FirstMateSession(id: id, record: record, client: clientFactory(keys), tools: runner, coordinator: coordinator, grants: grants,
                                        store: store, daily: daily, redactor: redactor, profile: preferences.defaultProfile,

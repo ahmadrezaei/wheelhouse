@@ -83,6 +83,17 @@ public struct ConfirmRequest: Identifiable {
         return request
     }
 
+    /// A command run in a container without a terminal (pod files): classified as `.exec`, so a read-only cluster that allows exec
+    /// does not refuse it. Production asks for typing (decision 9). Anything that writes uses the ordinary initialiser instead.
+    public static func exec(title: String, message: String, verb: String, cluster: ClusterConfig, namespace: String?, resource: String,
+                            confirmationText: String, facts: [Fact] = [], origin: ChangeOrigin? = nil,
+                            action: @escaping @MainActor @Sendable () async throws -> Void) -> ConfirmRequest {
+        var request = ConfirmRequest(title: title, message: message, verb: verb, cluster: cluster, namespace: namespace, resource: resource,
+                                     confirmationText: confirmationText, facts: facts, origin: origin, action: action)
+        request.requestClass = .exec(interactive: false)
+        return request
+    }
+
     /// Input from AI, MCP, terminal and extension origins is ignored for this long after the sheet appears, so a keystroke in flight
     /// cannot confirm it (ARCHITECTURE-MAC section 9.2). UI-origin sheets have no delay.
     public static let nonUIInputDelay: TimeInterval = 1.0
@@ -280,7 +291,8 @@ public struct ConfirmSheet: View {
 
     /// The audit trail (Mac Activity log): what was confirmed, where it came from and how it ended. Never a body or a Secret value.
     private func record(_ result: String) {
-        activityLog.record(ActivityEntry(cluster: request.cluster.id, origin: request.origin.orUI, verb: request.verb, object: request.resource, result: result))
+        activityLog.record(ActivityEntry(cluster: request.cluster.id, origin: request.origin.orUI, verb: request.verb, object: request.resource, result: result,
+                                         namespace: request.namespace))
     }
 }
 

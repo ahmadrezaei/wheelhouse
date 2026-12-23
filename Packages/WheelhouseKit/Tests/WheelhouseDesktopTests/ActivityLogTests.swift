@@ -68,6 +68,35 @@ struct ActivityLogTests {
         #expect(rows.map(\.entry.verb) == ["recent"])
     }
 
+    @Test func theNamespaceIsStoredSearchedAndExported() async throws {
+        let log = ActivityLog(url: tempURL())
+        log.record(ActivityEntry(verb: "Scale", object: "deployment/web", result: "ok", namespace: "staging"))
+        let rows = await log.records(ActivityQuery(text: "stagi"))
+        #expect(rows.map(\.entry.namespace) == ["staging"])
+        #expect(await log.count(matching: ActivityQuery(text: "stagi")) == 1)
+        #expect(ActivityLog.csv(rows).split(separator: "\n")[1].hasSuffix(",staging"))
+        #expect(String(decoding: try ActivityLog.json(rows), as: UTF8.self).contains("\"namespace\" : \"staging\""))
+    }
+
+    @Test func aDatabaseWithoutTheNamespaceColumnIsUpgraded() async throws {
+        let url = tempURL()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var db: OpaquePointer?
+        #expect(sqlite3_open(url.path, &db) == SQLITE_OK)
+        let old = """
+        CREATE TABLE activity (id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL NOT NULL, cluster TEXT, origin TEXT NOT NULL,
+            origin_label TEXT NOT NULL, verb TEXT NOT NULL, object TEXT, result TEXT NOT NULL, command_line TEXT);
+        INSERT INTO activity (time, origin, origin_label, verb, result) VALUES (\(Date().timeIntervalSince1970), '{}', 'UI', 'old', 'ok');
+        """
+        #expect(sqlite3_exec(db, old, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(db)
+        let log = ActivityLog(url: url)
+        log.record(ActivityEntry(verb: "new", result: "ok", namespace: "apps"))
+        let rows = await log.records()
+        #expect(rows.map(\.entry.verb) == ["new", "old"])
+        #expect(rows.map(\.entry.namespace) == ["apps", nil])
+    }
+
     @Test func concurrentRecordsAreAllKept() async {
         let log = ActivityLog(url: tempURL())
         await withTaskGroup(of: Void.self) { group in

@@ -40,6 +40,15 @@ extension WorkspaceDestination {
         case .activity: return "Activity"
         case .station: return "Stations"
         case .riggingView(let ref): return ref.view
+        case .logbook(let s): return s.object.map { "What Changed · \($0.name)" } ?? "What Changed"
+        case .drydock(let s):
+            switch s.section {
+            case .upgrade: return "Upgrade Check"
+            case .certificates: return "Certificates"
+            case .volumes: return "Volume Usage"
+            }
+        case .spyglass(let s): return s.object.map { "Compare · \($0.name)" } ?? "Compare Clusters"
+        case .podFiles(let ref): return "Files · \(ref.pod.name)"
         }
     }
 
@@ -72,6 +81,15 @@ extension WorkspaceDestination {
         case .activity: "list.bullet.rectangle"
         case .station: "rectangle.3.group"
         case .riggingView: "puzzlepiece.extension"
+        case .logbook: "clock.arrow.circlepath"
+        case .drydock(let s):
+            switch s.section {
+            case .upgrade: "arrow.up.circle"
+            case .certificates: "checkmark.seal"
+            case .volumes: "internaldrive"
+            }
+        case .spyglass: "rectangle.split.2x1"
+        case .podFiles: "folder"
         }
     }
 }

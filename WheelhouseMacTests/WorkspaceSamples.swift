@@ -22,6 +22,10 @@ enum WorkspaceSamples {
         ("activity", .activity),
         ("station", .station("station-1")),
         ("riggingView", .riggingView(RiggingViewRef(pack: "cert-manager", view: "certificates", clusterID: cluster, namespace: "payments"))),
+        ("logbook", .logbook(LogbookScope(clusterID: cluster, namespace: "shop", object: nil))),
+        ("drydock", .drydock(DrydockScope(clusterID: cluster, section: .certificates, namespace: "shop"))),
+        ("spyglass", .spyglass(SpyglassScope(left: cluster, right: "kc-fedcba9876543210", leftNamespace: "shop", rightNamespace: "shop", object: nil))),
+        ("podFiles", .podFiles(PodFilesRef(pod: ref, container: "api"))),
     ]
 
     /// One sample per `Route` case (all 16). `routeName` is an exhaustive switch, so a new `Route` case fails to compile here until

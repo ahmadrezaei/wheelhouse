@@ -80,10 +80,17 @@ final class ShellModel: Identifiable, TerminalSurfaceDelegate {
         do {
             let p = try await clusterSession.client.get(Pod.self, name: pod.name, namespace: namespace)
             containers = p.spec.containers.map(\.name)
+            #if os(macOS)
+            // Running debug containers can be chosen too.
+            containers += (p.status?.ephemeralContainerStatuses ?? []).filter { $0.state?.running != nil }.map(\.name)
+            #endif
             let preferred = container ?? p.metadata.annotations["kubectl.kubernetes.io/default-container"] ?? containers.first
             container = preferred
             if let name = preferred {
-                let status = p.status?.containerStatuses.first { $0.name == name }
+                var status = p.status?.containerStatuses.first { $0.name == name }
+                #if os(macOS)
+                if status == nil { status = p.status?.ephemeralContainerStatuses.first { $0.name == name } }
+                #endif
                 if status?.state?.running == nil {
                     let state = Self.describe(status: status, phase: p.status?.phase)
                     let siblings = await readySiblings(of: p, namespace: namespace)

@@ -11,7 +11,7 @@ import WheelhouseUI
 final class FixtureGitOpsClient: KubeClientProtocol, @unchecked Sendable {
     struct Patch: Sendable { var kind: String; var name: String; var namespace: String?; var body: JSONValue; var dryRun: Bool }
     private let state = Mutex(State())
-    struct State { var lists: [String] = []; var watches = 0; var patches: [Patch] = [] }
+    struct State { var lists: [String] = []; var metadataLists = 0; var watches = 0; var patches: [Patch] = [] }
     private let fallback = DemoKubeClient(config: DemoFleet.configs[0])
     let items: [String: [JSONValue]]
     let resources: [APIResource]
@@ -37,7 +37,15 @@ final class FixtureGitOpsClient: KubeClientProtocol, @unchecked Sendable {
     }
     func get<T: KubeObject>(_ type: T.Type, kind: ResourceKind, name: String, namespace: String?) async throws -> T { throw KubeError.unsupported("fixture") }
     func listRaw(_ kind: ResourceKind, namespace: String?, options: ListOptions) async throws -> JSONValue { throw KubeError.unsupported("fixture") }
-    func getRaw(_ kind: ResourceKind, name: String, namespace: String?) async throws -> JSONValue { throw KubeError.unsupported("fixture") }
+    /// Objects by name, then the scripted Helm release records.
+    func getRaw(_ kind: ResourceKind, name: String, namespace: String?) async throws -> JSONValue {
+        if let found = items[kind.plural]?.first(where: { $0.value(at: "metadata.name")?.stringValue == name }) { return found }
+        throw KubeError.unsupported("fixture")
+    }
+    func listMetadata(kind: ResourceKind, namespace: String?, labelSelector: String?, limit: Int?) async throws -> ObjectMetadataList {
+        state.withLock { $0.metadataLists += 1 }
+        return ObjectMetadataList(kind: kind, items: try (items[kind.plural] ?? []).compactMap { try $0["metadata"]?.decode(ObjectMeta.self) })
+    }
     func watch<T: KubeObject>(_ type: T.Type, kind: ResourceKind, namespace: String?, options: WatchOptions) -> AsyncThrowingStream<WatchEvent<T>, Error> {
         state.withLock { $0.watches += 1 }
         return AsyncThrowingStream { continuation in continuation.onTermination = { _ in } }   // open until cancelled

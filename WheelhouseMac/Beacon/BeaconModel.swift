@@ -37,7 +37,7 @@ final class BeaconModel {
     }
 
     init(registry: ClusterRegistry, paths: AppPaths, activity: any ActivityLogging, gateActive: Bool, lock: MacLockCoordinator,
-         authenticator: any BeaconAuthenticating = LocalAuthenticator(), secrets: any BeaconSecretStoring = KeychainBeaconSecrets()) {
+         helm: MacBeaconChanges.HelmFactory? = nil, authenticator: any BeaconAuthenticating = LocalAuthenticator(), secrets: any BeaconSecretStoring = KeychainBeaconSecrets()) {
         self.registry = registry
         self.paths = paths
         self.gateActive = gateActive
@@ -48,11 +48,12 @@ final class BeaconModel {
         presenter = BeaconPresenter(registry: registry, activity: activity)
         let helperID = paths.isolated ? "\(AppPaths.releaseBundleID).mcp.debug" : "\(AppPaths.releaseBundleID).mcp"
         let socket = AppGroup.containerURL.appending(path: "b/s")
-        let changes = MacBeaconChanges(registry: registry, presenter: presenter)
+        let changes = MacBeaconChanges(registry: registry, presenter: presenter, helm: helm)
         let presenter = presenter
         hub = BeaconHub(store: store, source: RegistryToolboxSource(registry: registry), socketURL: socket,
                         verifier: SecurityPeerVerifier(requirement: BeaconRequirements.helper(identifier: helperID)),
-                        approver: PresenterApprover(presenter: presenter), authenticator: authenticator, changes: changes, activity: activity,
+                        approver: PresenterApprover(presenter: presenter), authenticator: authenticator,
+                        extensions: ToolboxExtensions.live(registry: registry), changes: changes, activity: activity,
                         isLocked: { mirror.isLocked })
         config = BeaconClientConfig(helperPath: paths.binDirectory.appending(path: "wheelhouse-mcp").path, developmentBuild: gateActive || paths.isolated)
         clients = store.records

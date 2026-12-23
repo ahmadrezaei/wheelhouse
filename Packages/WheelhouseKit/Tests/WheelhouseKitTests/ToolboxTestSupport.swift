@@ -64,7 +64,7 @@ func sampleInput(_ tool: ReadTool, cluster: String) -> JSONValue {
     case .getMetrics: return ["cluster": c, "scope": "nodes"]
     case .describeOwnerChain: return ["cluster": c, "kind": "deployment", "name": "web", "namespace": "apps"]
     case .helmRelease, .helmGetRelease: return ["cluster": c, "release": "web"]
-    case .helmListReleases, .gitopsStatus, .surveyFindings: return ["cluster": c]
+    case .helmListReleases, .gitopsStatus, .surveyFindings, .whatChanged, .upgradeCheck, .certificateExpiry, .volumeUsage: return ["cluster": c]
     case .rbacCanI: return ["cluster": c, "verb": "get", "resource": "pods"]
     case .explainField: return ["cluster": c, "kind": "Deployment", "path": "spec"]
     }

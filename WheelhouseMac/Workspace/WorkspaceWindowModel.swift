@@ -383,6 +383,10 @@ final class WorkspaceWindowModel {
         // fix-P: one-click port-forward. The launcher lives with the router; the advanced form is a sheet on this pane's router.
         let launcher = PortForwardLauncher.live(registry: registry, isLocked: { [weak self] in self?.controller.isLocked() ?? false }) { [weak router] ref in router?.sheet = PresentedRoute(route: .portForward(ref)) }
         router.portForwardHost = launcher
+        router.podFilesOpener = { [weak self] ref in   // M15 Cargo
+            let destination = WorkspaceDestination.podFiles(PodFilesRef(pod: ref, container: nil))
+            if NSEvent.modifierFlags.contains(.command) { self?.openInNewTab(destination) } else { self?.push(destination, from: pane) }
+        }
         router.portForwardStarter = { [weak launcher] ref, port, configure in
             guard let launcher else { return }
             Task { await launcher.forward(ref, port: port, configure: configure) }

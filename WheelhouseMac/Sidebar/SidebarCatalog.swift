@@ -6,7 +6,7 @@ import WheelhouseKit
 /// groups (Chart Room, Tides, Survey) supply their nodes through their `Feature` stub's `sidebarNodes`.
 enum SidebarGroupID: String, CaseIterable, Hashable, Sendable {
     case overview, nodes, workloads, config, network, storage, namespaces, events
-    case chartRoom, tides, survey
+    case chartRoom, tides, survey, drydock
     case accessControl, customResources
 }
 
@@ -92,6 +92,7 @@ enum SidebarCatalog {
         SidebarGroup(id: .chartRoom, title: "Chart Room", symbol: "shippingbox", secondaryLabel: "Helm", feature: .chartRoom),
         SidebarGroup(id: .tides, title: "Tides", symbol: "water.waves", secondaryLabel: "GitOps", feature: .tides),
         SidebarGroup(id: .survey, title: "Survey", symbol: "binoculars", feature: .survey),
+        SidebarGroup(id: .drydock, title: "Drydock", symbol: "wrench.and.screwdriver", secondaryLabel: "Operations", feature: .drydock),
         SidebarGroup(id: .accessControl, title: "Access Control", symbol: "lock.shield", kinds: [
             .serviceAccount, .role, .clusterRole, .roleBinding, .clusterRoleBinding,
         ].map { SidebarKindEntry(kind: $0) }),

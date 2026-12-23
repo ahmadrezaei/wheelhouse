@@ -10,6 +10,12 @@ import Foundation
 /// This file is the only file in `Toolbox/` that may name ``KubeClientProtocol`` (`ToolboxStructureTests` checks it).
 public struct ReadOnlyKubeAccess: Sendable {
     public typealias DiscoveryFn = @Sendable () async throws -> DiscoveryInfo
+    /// Kind, namespace (nil for all), label selector: object metadata only, never a payload.
+    public typealias ListMetadataFn = @Sendable (ResourceKind, String?, String?) async throws -> ObjectMetadataList
+    /// The same with a limit: one page of at most that many.
+    public typealias ListMetadataCappedFn = @Sendable (ResourceKind, String?, String?, Int) async throws -> ObjectMetadataList
+    /// Names and field-manager writes, one page (metadata only).
+    public typealias ListEditsFn = @Sendable (ResourceKind, String?, String?, Int) async throws -> EditRecordPage
     public typealias ListRawFn = @Sendable (ResourceKind, String?, ListOptions) async throws -> JSONValue
     public typealias GetRawFn = @Sendable (ResourceKind, String, String?) async throws -> JSONValue
     public typealias LogsFn = @Sendable (String, String, LogOptions) -> AsyncThrowingStream<String, Error>
@@ -36,7 +42,10 @@ public struct ReadOnlyKubeAccess: Sendable {
     }
 
     public let discovery: DiscoveryFn
+    public let listMetadata: ListMetadataFn
+    public let listMetadataCapped: ListMetadataCappedFn
     public let listRaw: ListRawFn
+    public let listEdits: ListEditsFn
     public let getRaw: GetRawFn
     public let logs: LogsFn
     public let podMetrics: PodMetricsFn
@@ -47,7 +56,10 @@ public struct ReadOnlyKubeAccess: Sendable {
     /// fails with ``KubeError/unsupported(_:)``.
     init(
         discovery: @escaping DiscoveryFn = { throw KubeError.unsupported("discovery") },
+        listMetadata: @escaping ListMetadataFn = { _, _, _ in throw KubeError.unsupported("metadata list") },
+        listMetadataCapped: @escaping ListMetadataCappedFn = { _, _, _, _ in throw KubeError.unsupported("metadata list") },
         listRaw: @escaping ListRawFn = { _, _, _ in throw KubeError.unsupported("list") },
+        listEdits: @escaping ListEditsFn = { _, _, _, _ in throw KubeError.unsupported("edit times") },
         getRaw: @escaping GetRawFn = { _, _, _ in throw KubeError.unsupported("get") },
         logs: @escaping LogsFn = { _, _, _ in AsyncThrowingStream { $0.finish(throwing: KubeError.unsupported("logs")) } },
         podMetrics: @escaping PodMetricsFn = { _ in throw KubeError.unsupported("metrics") },
@@ -55,7 +67,10 @@ public struct ReadOnlyKubeAccess: Sendable {
         canI: @escaping CanIFn = { _ in throw KubeError.unsupported("access review") }
     ) {
         self.discovery = discovery
+        self.listMetadata = listMetadata
+        self.listMetadataCapped = listMetadataCapped
         self.listRaw = listRaw
+        self.listEdits = listEdits
         self.getRaw = getRaw
         self.logs = logs
         self.podMetrics = podMetrics
@@ -67,7 +82,14 @@ public struct ReadOnlyKubeAccess: Sendable {
     public init(_ client: any KubeClientProtocol) {
         self.init(
             discovery: { try await client.discovery() },
+            listMetadata: { kind, namespace, selector in try await client.listMetadata(kind: kind, namespace: namespace, labelSelector: selector, limit: nil) },
+            listMetadataCapped: { kind, namespace, selector, limit in
+                try await client.listMetadata(kind: kind, namespace: namespace, labelSelector: selector, limit: limit)
+            },
             listRaw: { kind, namespace, options in try await client.listRaw(kind, namespace: namespace, options: options) },
+            listEdits: { kind, namespace, token, limit in
+                try await client.listEditRecords(kind: kind, namespace: namespace, continueToken: token, limit: limit)
+            },
             getRaw: { kind, name, namespace in try await client.getRaw(kind, name: name, namespace: namespace) },
             logs: { namespace, pod, options in client.logs(namespace: namespace, pod: pod, options: options) },
             podMetrics: { namespace in try await client.podMetrics(namespace: namespace) },

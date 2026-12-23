@@ -39,6 +39,7 @@ public struct BeaconToolHandler: MCPHandler {
     private let source: any ToolboxClusterSource
     private let settings: any ToolboxClusterSettings
     private let gate: @Sendable () -> BeaconGateStatus
+    private let extensions: [any ToolboxExtensionProviding]
     private let changes: (any BeaconChangeHandling)?
     private let pending: BeaconPendingRequests
     private let activity: any ActivityLogging
@@ -48,14 +49,15 @@ public struct BeaconToolHandler: MCPHandler {
 
     /// `client` is read on every call: the identity of a session is settled only after the person approves it.
     public init(client: @escaping @Sendable () -> BeaconClientRef, source: any ToolboxClusterSource, settings: any ToolboxClusterSettings,
-                gate: @escaping @Sendable () -> BeaconGateStatus, changes: (any BeaconChangeHandling)? = nil,
-                pending: BeaconPendingRequests = BeaconPendingRequests(),
+                gate: @escaping @Sendable () -> BeaconGateStatus, extensions: [any ToolboxExtensionProviding] = [],
+                changes: (any BeaconChangeHandling)? = nil, pending: BeaconPendingRequests = BeaconPendingRequests(),
                 activity: any ActivityLogging = NoopActivityLog(), timeout: Duration = changeTimeout, progressInterval: Duration = .seconds(10),
                 onInitialize: @escaping @Sendable (_ name: String?, _ version: String?) async -> Void = { _, _ in }) {
         self.clientRef = client
         self.source = source
         self.settings = settings
         self.gate = gate
+        self.extensions = extensions
         self.changes = changes
         self.pending = pending
         self.activity = activity
@@ -65,16 +67,16 @@ public struct BeaconToolHandler: MCPHandler {
     }
 
     public init(client fixed: BeaconClientRef, source: any ToolboxClusterSource, settings: any ToolboxClusterSettings,
-                gate: @escaping @Sendable () -> BeaconGateStatus, changes: (any BeaconChangeHandling)? = nil,
-                pending: BeaconPendingRequests = BeaconPendingRequests(), activity: any ActivityLogging = NoopActivityLog(),
+                gate: @escaping @Sendable () -> BeaconGateStatus, extensions: [any ToolboxExtensionProviding] = [],
+                changes: (any BeaconChangeHandling)? = nil, pending: BeaconPendingRequests = BeaconPendingRequests(), activity: any ActivityLogging = NoopActivityLog(),
                 timeout: Duration = changeTimeout, progressInterval: Duration = .seconds(10)) {
-        self.init(client: { fixed }, source: source, settings: settings, gate: gate, changes: changes, pending: pending, activity: activity,
+        self.init(client: { fixed }, source: source, settings: settings, gate: gate, extensions: extensions, changes: changes, pending: pending, activity: activity,
                   timeout: timeout, progressInterval: progressInterval)
     }
 
     private var client: BeaconClientRef { clientRef() }
     private var policy: ToolboxPolicy { ToolboxPolicy(caller: .beacon(client: client.id), settings: settings) }
-    private var toolbox: ClusterToolbox { ClusterToolbox(source: source, policy: policy) }
+    private var toolbox: ClusterToolbox { ClusterToolbox(source: source, policy: policy, extensions: extensions) }
 
     public var instructions: String {
         Self.untrustedNotice + " Change requests are only offered for non-production clusters, and each one waits for the user to confirm it in Wheelhouse."
@@ -132,6 +134,34 @@ public struct BeaconToolHandler: MCPHandler {
         return MCPToolResult(text: untrustedNotice + "\n" + wrapped.jsonString(), structured: wrapped, isError: output.isError)
     }
 
+    // MARK: Prompts
+
+    /// Offered like the tools: only to an approved client, while Beacon is unlocked.
+    public func listPrompts() async -> [MCPPrompt] { gate() == .ok ? BeaconPrompts.all : [] }
+
+    public func getPrompt(name: String, arguments: JSONValue) async -> Result<MCPPromptContent, MCPPromptError> {
+        // The name is the client's text: only a known one is written to the activity log.
+        let verb = BeaconPrompts.all.contains { $0.name == name } ? "prompts/get \(name)" : "prompts/get"
+        let refusal: (message: String, code: String)? = switch gate() {
+        case .ok: nil
+        case .locked: ("Wheelhouse is locked", "locked")
+        case .awaitingApproval: ("This client is waiting for approval in Wheelhouse.", "awaiting_approval")
+        case .stopped: ("Beacon is off.", "stopped")
+        }
+        if let refusal {
+            activity.record(ActivityEntry(origin: .beacon(client: client.id), verb: verb, object: client.label, result: "refused: \(refusal.code)"))
+            return .failure(MCPPromptError(code: -32000, message: refusal.message))
+        }
+        do {
+            let content = try BeaconPrompts.content(name: name, arguments: arguments)
+            activity.record(ActivityEntry(origin: .beacon(client: client.id), verb: verb, object: client.label, result: "ok"))
+            return .success(content)
+        } catch {
+            activity.record(ActivityEntry(origin: .beacon(client: client.id), verb: verb, object: client.label, result: "failed: invalid_params"))
+            return .failure(error)
+        }
+    }
+
     // MARK: Change requests
 
     private func change(_ tool: ChangeTool, _ input: JSONValue, context: MCPCallContext) async -> ToolOutput {
@@ -172,7 +202,8 @@ public struct BeaconToolHandler: MCPHandler {
         }
         let outcome = await race(changes, request: request, cluster: cluster, recheck: recheck, context: context)
         switch outcome {
-        case .applied(let result): return ToolOutput(json: ["status": "applied", "result": result])
+        // Redacted here too, whatever the app side returned: read tools get this from the toolbox, change requests do not pass through it.
+        case .applied(let result): return ToolOutput(json: ["status": "applied", "result": Redactor().scrubOutput(result)])
         case .declined: return ToolOutput(json: ["error": "declined", "message": "Declined by the user"], isError: true)
         case .timedOut: return ToolOutput(json: ["error": "timeout", "message": "Timed out waiting for confirmation"], isError: true)
         case .refused(let reason): return ToolOutput(json: ["error": "refused", "message": .string(reason)], isError: true)

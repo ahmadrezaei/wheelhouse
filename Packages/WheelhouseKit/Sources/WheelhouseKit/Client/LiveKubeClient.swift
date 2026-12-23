@@ -223,6 +223,7 @@ public actor LiveKubeClient: KubeClientProtocol {
         if let v = o.fieldSelector, !v.isEmpty { q.append(("fieldSelector", v)) }
         if let v = o.limit { q.append(("limit", String(v))) }
         if let v = o.resourceVersion { q.append(("resourceVersion", v)) }
+        if let v = o.continueToken, !v.isEmpty { q.append(("continue", v)) }
         return q
     }
 
@@ -242,7 +243,9 @@ public actor LiveKubeClient: KubeClientProtocol {
     public func discovery() async throws -> DiscoveryInfo {
         var targets: [(group: String, version: String, path: String)] = [("", "v1", "/api/v1")]
         let groups = try JSONValue.parse(try await perform(try makeRequest(path: "/apis")))
+        var served = ["v1"]
         for g in groups["groups"]?.arrayValue ?? [] {
+            served += (g["versions"]?.arrayValue ?? []).compactMap { $0["groupVersion"]?.stringValue }
             if let gv = g["preferredVersion"]?["groupVersion"]?.stringValue,
                let name = g["name"]?.stringValue, let version = g["preferredVersion"]?["version"]?.stringValue {
                 targets.append((name, version, "/apis/\(gv)"))
@@ -267,7 +270,7 @@ public actor LiveKubeClient: KubeClientProtocol {
             for await part in taskGroup { all += part }
             return all
         }
-        return DiscoveryInfo(resources: resources)
+        return DiscoveryInfo(resources: resources, groupVersions: served)
     }
 
     // MARK: Reads
@@ -277,11 +280,10 @@ public actor LiveKubeClient: KubeClientProtocol {
         let paginate = options.limit == nil
         if paginate { opts.limit = 500 }
         var all: KubeList<T>?
-        var continueToken: String?
+        var continueToken = options.continueToken
         repeat {
-            var q = queryItems(opts)
-            if let continueToken { q.append(("continue", continueToken)) }
-            let page = try decode(KubeList<T>.self, from: try await perform(try makeRequest(path: kind.collectionPath(namespace: namespace), query: q)))
+            opts.continueToken = continueToken
+            let page = try decode(KubeList<T>.self, from: try await perform(try makeRequest(path: kind.collectionPath(namespace: namespace), query: queryItems(opts))))
             if var existing = all {
                 existing.items += page.items
                 existing.skippedItems += page.skippedItems

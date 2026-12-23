@@ -179,7 +179,7 @@ struct ClusterToolboxTests {
 
     @Test func stubbedToolsSayUnavailableAfterThePermissionGate() async {
         let toolbox = demoToolbox()
-        for tool in [ReadTool.helmRelease, .gitopsStatus, .surveyFindings, .explainField] {
+        for tool in [ReadTool.helmRelease, .gitopsStatus, .surveyFindings, .explainField, .whatChanged, .upgradeCheck, .certificateExpiry, .volumeUsage] {
             let out = await toolbox.call(tool, input: sampleInput(tool, cluster: DemoFleet.stagingID))
             #expect(out.json["error"]?.stringValue == "unavailable", "\(tool)")
         }
@@ -437,9 +437,9 @@ struct ClusterToolboxTests {
             #expect(Set(required).isSubset(of: properties), "\(tool.name)")
         }
         #expect(ToolCatalog.definitions(for: .beacon(client: "x")).allSatisfy { !$0.isProposal })
-        let expected = ["describe_owner_chain", "explain_field", "get_events", "get_logs", "get_metrics", "get_resource", "gitops_status", "helm_release",
+        let expected = ["certificate_expiry", "describe_owner_chain", "explain_field", "get_events", "get_logs", "get_metrics", "get_resource", "gitops_status", "helm_release",
                         "list_clusters", "list_resources", "propose_command", "propose_gitops_action", "propose_helm_upgrade", "propose_manifest",
-                        "propose_patch", "rbac_can_i", "search", "survey_findings"]
+                        "propose_patch", "rbac_can_i", "search", "survey_findings", "upgrade_check", "volume_usage", "what_changed"]
         #expect(first.map(\.name) == expected)
     }
 }

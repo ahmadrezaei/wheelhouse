@@ -24,6 +24,10 @@ struct WorkspaceCodingTests {
         "activity": #"{"case":"activity"}"#,
         "station": #"{"case":"station","payload":"station-1"}"#,
         "riggingView": #"{"case":"riggingView","payload":{"clusterID":"kc-0123456789abcdef","namespace":"payments","pack":"cert-manager","view":"certificates"}}"#,
+        "logbook": #"{"case":"logbook","payload":{"clusterID":"kc-0123456789abcdef","namespace":"shop"}}"#,
+        "drydock": #"{"case":"drydock","payload":{"clusterID":"kc-0123456789abcdef","namespace":"shop","section":"certificates"}}"#,
+        "spyglass": #"{"case":"spyglass","payload":{"left":"kc-0123456789abcdef","leftNamespace":"shop","right":"kc-fedcba9876543210","rightNamespace":"shop"}}"#,
+        "podFiles": #"{"case":"podFiles","payload":{"container":"api","pod":{"clusterID":"kc-0123456789abcdef","kind":{"displayName":"Pods","group":"","kind":"Pod","namespaced":true,"plural":"pods","section":"workloads","symbol":"cube","version":"v1"},"name":"payments-api-0","namespace":"shop"}}}"#,
     ]
 
     /// One golden line per `Route` case (all 16), pinning how the iOS routes are stored inside a pane stack.

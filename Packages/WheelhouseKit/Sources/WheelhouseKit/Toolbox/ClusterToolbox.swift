@@ -87,9 +87,9 @@ public struct ClusterToolbox: Sendable {
             case .getMetrics: return try await getMetrics(cluster, access, input)
             case .describeOwnerChain: return try await ownerChain(cluster, access, input)
             case .rbacCanI: return try await canI(cluster, access, input)
-            case .helmRelease, .helmListReleases, .helmGetRelease, .gitopsStatus, .surveyFindings, .explainField:
+            case .helmRelease, .helmListReleases, .helmGetRelease, .gitopsStatus, .surveyFindings, .explainField, .whatChanged, .upgradeCheck, .certificateExpiry, .volumeUsage:
                 guard let provider = extensions.first(where: { $0.tools.contains(tool) }) else {
-                    return .unavailable(tool.rawValue, "This tool arrives with \(tool.family?.milestone ?? "a later milestone").")
+                    return .unavailable(tool.rawValue, "This tool is not available in this build.")
                 }
                 return ToolOutput(json: try await provider.call(tool, cluster: cluster, access: access, input: input, redactor: redactor))
             case .listClusters, .search:

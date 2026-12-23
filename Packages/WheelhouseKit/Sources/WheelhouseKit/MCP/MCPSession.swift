@@ -56,10 +56,19 @@ public protocol MCPHandler: Sendable {
     func listResources() async -> [MCPResource]
     /// The JSON text of a resource, or nil when it does not exist for this client.
     func readResource(uri: String) async -> String?
+    func listPrompts() async -> [MCPPrompt]
+    func getPrompt(name: String, arguments: JSONValue) async -> Result<MCPPromptContent, MCPPromptError>
+}
+
+public extension MCPHandler {
+    func listPrompts() async -> [MCPPrompt] { [] }
+    func getPrompt(name: String, arguments: JSONValue) async -> Result<MCPPromptContent, MCPPromptError> {
+        .failure(MCPPromptError(message: "Unknown prompt."))
+    }
 }
 
 /// The MCP protocol core for one connection (ARCHITECTURE-MAC section 10.1): JSON-RPC 2.0, `initialize`, `tools/*`,
-/// `resources/*`, `ping`, cancellation and `notifications/tools/list_changed`. It knows nothing about sockets: bytes come in
+/// `resources/*`, `prompts/*`, `ping`, cancellation and the `list_changed` notifications. It knows nothing about sockets: bytes come in
 /// through ``receive(_:)`` and go out through the `send` closure.
 public final class MCPSession: Sendable {
     public static let supportedVersions = ["2025-11-25", "2025-06-18"]
@@ -100,10 +109,11 @@ public final class MCPSession: Sendable {
         tasks.forEach { $0.cancel() }
     }
 
-    /// Tells the client its tool list changed (a scope change, or approval).
+    /// Tells the client its tool and prompt lists changed (a scope change, or approval).
     public func notifyToolsListChanged() {
         guard state.withLock({ $0.initialized && !$0.closed }) else { return }
         emit(.notification(method: "notifications/tools/list_changed", params: .null))
+        emit(.notification(method: "notifications/prompts/list_changed", params: .null))
     }
 
     private func emit(_ message: JSONRPCMessage) {
@@ -174,6 +184,22 @@ public final class MCPSession: Sendable {
                 }
                 self.emit(.response(id: id, result: ["contents": [["uri": .string(uri), "mimeType": "application/json", "text": .string(text)]]]))
             }
+        case "prompts/list":
+            Task { [handler] in
+                let prompts = await handler.listPrompts().map(Self.encode)
+                self.emit(.response(id: id, result: ["prompts": .array(prompts)]))
+            }
+        case "prompts/get":
+            guard let name = params["name"]?.stringValue else { return emit(.failure(id: id, code: JSONRPCMessage.invalidParamsCode, message: "name is required.")) }
+            let arguments = params["arguments"] ?? [:]
+            Task { [handler] in
+                switch await handler.getPrompt(name: name, arguments: arguments) {
+                case .success(let prompt):
+                    self.emit(.response(id: id, result: ["description": .string(prompt.description),
+                                                         "messages": [["role": "user", "content": ["type": "text", "text": .string(prompt.text)]]]]))
+                case .failure(let error): self.emit(.failure(id: id, code: error.code, message: error.message))
+                }
+            }
         default:
             emit(.failure(id: id, code: JSONRPCMessage.methodNotFoundCode, message: "Method not found: \(method)"))
         }
@@ -188,7 +214,7 @@ public final class MCPSession: Sendable {
         }
         let result: JSONValue = [
             "protocolVersion": .string(version),
-            "capabilities": ["tools": ["listChanged": true], "resources": [:]],
+            "capabilities": ["tools": ["listChanged": true], "resources": [:], "prompts": ["listChanged": true]],
             "serverInfo": ["name": .string(Self.serverName), "version": .string(serverVersion)],
             "instructions": .string(handler.instructions),
         ]
@@ -249,6 +275,12 @@ public final class MCPSession: Sendable {
         var o: JSONValue = ["name": .string(tool.name), "description": .string(tool.description), "inputSchema": tool.inputSchema]
         if let output = tool.outputSchema { o["outputSchema"] = output }
         return o
+    }
+
+    static func encode(_ prompt: MCPPrompt) -> JSONValue {
+        ["name": .string(prompt.name), "description": .string(prompt.description), "arguments": .array(prompt.arguments.map {
+            ["name": .string($0.name), "description": .string($0.description), "required": .bool($0.required)]
+        })]
     }
 
     static func encode(_ result: MCPToolResult) -> JSONValue {

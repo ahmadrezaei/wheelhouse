@@ -15,6 +15,9 @@ struct ExecTerminalView: View {
     @State private var customShell = ""
     @State private var showCustomShell = false
     @State private var copied = false
+    #if os(macOS)
+    @State private var debugging = false
+    #endif
     private let hub = SessionsHub.shared
 
     private var session: ClusterSession? { registry.session(for: pod.clusterID) }
@@ -38,6 +41,9 @@ struct ExecTerminalView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Runs instead of the shell. Arguments are split on spaces; use quotes for spaces inside one argument.") }
         .task(id: pod) { await start() }
+        #if os(macOS)
+        .sheet(isPresented: $debugging) { DebugContainerSheet(pod: pod, router: router) }
+        #endif
     }
 
     // MARK: Start
@@ -211,6 +217,9 @@ struct ExecTerminalView: View {
                         Button("Open Shell in \(sibling)") { router.push(.shell(model.openSibling(sibling), container: nil)) }.buttonStyle(.glassProminent)
                     }
                     Button("Check Again") { Task { await model.prepareAndConnect() } }.buttonStyle(.glass)
+                    #if os(macOS)
+                    if session?.config.readOnly == false { Button("Debug Container\u{2026}") { debugging = true }.buttonStyle(.glass) }
+                    #endif
                 }
             }
         }

@@ -162,11 +162,15 @@ extension ListScreen {
             out.append(KubeRowAction(title: "Logs", symbol: "text.alignleft") { router.push(.logs(ref, container: nil, previous: false), from: column) })
         }
         out += portForwardActions(for: row, ref: ref)   // fix-P: before the canMutate guard (read-only clusters may allow forwarding)
+        // M15 Cargo: exec, so also before the guard.
+        if kind == .pod, host.cluster.allowsPodFiles { out.append(KubeRowAction(title: "Browse Files\u{2026}", symbol: "folder") { router.browseFiles(ref) }) }
         // M13 Rigging: commands the enabled packs offer for this kind (inserted into a terminal, never run).
         out.append(contentsOf: ResourceRowExtensions.actions(for: ref, raw: row.object.raw))
         // end M13
+        out += LogbookEntryPoints.rowActions(for: ref, pusher: logbookPusher)
         guard canMutate(row) else { return out }
         out.append(.separator)
+        if kind == .pod { out.append(KubeRowAction(title: "Debug Container\u{2026}", symbol: "ladybug") { host.debugContainer(t) }) }
         switch kind.kind {
         case "Deployment", "StatefulSet", "DaemonSet":
             out.append(KubeRowAction(title: "Restart…", symbol: "arrow.triangle.2.circlepath") { host.restart(t) })

@@ -11,6 +11,7 @@ final class RecordingClient: KubeClientProtocol, @unchecked Sendable {
 
     /// Optional canned answers for reads and patch results (the review preview tests).
     nonisolated(unsafe) var getRawHandler: (@Sendable (ResourceKind, String, String?) throws -> JSONValue)?
+    nonisolated(unsafe) var listError: (any Error)?
     nonisolated(unsafe) var patchHandler: (@Sendable (KubePatch) throws -> JSONValue)?
 
     init(failMutations: Bool = false) { self.failMutations = failMutations }
@@ -39,7 +40,10 @@ final class RecordingClient: KubeClientProtocol, @unchecked Sendable {
 
     func version() async throws -> KubeVersion { throw KubeError.unsupported("stub") }
     func discovery() async throws -> DiscoveryInfo { DiscoveryInfo(resources: []) }
-    func list<T: KubeObject>(_ type: T.Type, kind: ResourceKind, namespace: String?, options: ListOptions) async throws -> KubeList<T> { KubeList(items: []) }
+    func list<T: KubeObject>(_ type: T.Type, kind: ResourceKind, namespace: String?, options: ListOptions) async throws -> KubeList<T> {
+        if let listError { throw listError }
+        return KubeList(items: [])
+    }
     func get<T: KubeObject>(_ type: T.Type, kind: ResourceKind, name: String, namespace: String?) async throws -> T { throw KubeError.unsupported("stub") }
     func listRaw(_ kind: ResourceKind, namespace: String?, options: ListOptions) async throws -> JSONValue { [:] }
     func getRaw(_ kind: ResourceKind, name: String, namespace: String?) async throws -> JSONValue { try getRawHandler?(kind, name, namespace) ?? [:] }

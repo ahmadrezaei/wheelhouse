@@ -33,6 +33,9 @@ struct ListScreen: View {
     @Environment(\.routeColumn) var column
     /// True under a pushed screen in a Mac pane: the list stops watching, polling and rebuilding, and catches up on Back. Never on iOS.
     @Environment(\.paneScreenIsCovered) var isCovered
+    #if os(macOS)
+    @Environment(\.paneDestinationPusher) var logbookPusher
+    #endif
 
     @State var kind: ResourceKind
     /// The namespaces shown (empty/All = every namespace). A kind that is not namespaced ignores it.

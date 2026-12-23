@@ -29,6 +29,7 @@ public struct RefusedKubeClient: KubeClientProtocol {
     public func podMetrics(namespace: String?) async throws -> [PodMetrics] { throw error }
     public func nodeMetrics() async throws -> [NodeMetrics] { throw error }
     public func proxyGET(namespace: String, service: String, port: String, path: String, query: [String: String]) async throws -> Data { throw error }
+    public func telemetry(_ request: ClusterTelemetry) async throws -> Data { throw error }
     public func prepareStreaming() async throws { throw error }
     public func execWebSocket(namespace: String, pod: String, options: ExecOptions) throws -> KubeWebSocket { throw error }
     public func portForwardWebSocket(namespace: String, pod: String, ports: [Int]) throws -> KubeWebSocket { throw error }

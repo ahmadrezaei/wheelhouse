@@ -51,6 +51,7 @@ struct ReleaseDetailView: View {
     @State private var tab: ReleaseTab = .resources
     @State private var reveal = RevealState()
     @State private var flow: HelmFlowModel?
+    @State private var repositories: HelmRepositorySnapshot?
     @Environment(AppLockController.self) private var lock: AppLockController?
     @Environment(MacAppEnvironment.self) private var env
     @Environment(\.chartRoomCapabilities) private var capabilities
@@ -66,6 +67,7 @@ struct ReleaseDetailView: View {
                 EmptyState(.error(message: message)) { Button("Retry") { Task { await model.load() } } }
             case .loaded:
                 header
+                updateNotice
                 Divider()
                 if let shown = model.shownRevision, shown.status.isPending { pendingBanner.padding([.horizontal, .top], Spacing.l) }
                 Picker("Section", selection: $tab) { ForEach(ReleaseTab.allCases) { Text($0.rawValue).tag($0) } }
@@ -82,6 +84,7 @@ struct ReleaseDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: ChartRoomMemory.didScrub)) { _ in reveal.revealed = false; model.scrub() }
         .onReceive(NotificationCenter.default.publisher(for: ChartRoomMemory.didTrim)) { _ in model.trimTransient() }
         .sheet(item: $flow, onDismiss: { Task { await model.load() } }) { flow in HelmFlowSheet(model: flow) }
+        .task { repositories = await HelmRepositorySnapshot.load(paths: model.services.helmPaths, indexCache: model.services.indexCache) }
         .accessibilityIdentifier("chartroom-release-detail")
     }
 
@@ -93,18 +96,33 @@ struct ReleaseDetailView: View {
         return shown.revision == current.revision
     }
 
-    private func start(_ kind: HelmFlowKind) {
+    /// Only for the current revision: an older one on screen says nothing about what an upgrade would replace.
+    @ViewBuilder private var updateNotice: some View {
+        if canAct, let chart = model.release?.chart.metadata, let repositories, !repositories.indexes.isEmpty {
+            ChartUpdateNotice(installed: ChartUpdates.Installed(chart), indexes: repositories.indexes, lastUpdated: repositories.lastUpdated,
+                              upgrade: capabilities.offers(.upgrade) ? { start(.upgrade, to: $0) } : nil)
+                .id("\(model.name)/\(chart.version)")
+        }
+    }
+
+    private func start(_ kind: HelmFlowKind, to candidate: ChartUpdates.Candidate? = nil) {
         guard let release = model.release else { return }
         let values = release.config.isNull || release.config == .object([:]) ? "" : YAMLCodec.dump(release.config)
         let flow = HelmFlowModel(kind: kind, session: model.session, services: model.services, releaseName: model.name, namespace: model.namespace,
-                                 chart: release.chart.metadata.name, valuesText: values, current: release, history: model.summary?.history ?? [],
+                                 chart: kind == .upgrade ? "" : release.chart.metadata.name, valuesText: values, current: release, history: model.summary?.history ?? [],
                                  makeRunner: HelmToolbox.liveRunner(env))
+        if let candidate {
+            flow.chart = candidate.reference
+            flow.chartVersion = candidate.version
+        }
         self.flow = flow
-        if kind == .upgrade {
+        if kind == .upgrade, candidate == nil {
             Task {
-                // `repo/name` of the chart this release came from, when a configured repository carries it.
+                // `repo/name` of the chart this release came from, when that is not a guess. Otherwise the field stays empty.
                 let snapshot = await HelmRepositorySnapshot.load(paths: model.services.helmPaths, indexCache: model.services.indexCache)
-                if let match = snapshot.charts.first(where: { $0.name == release.chart.metadata.name }) { flow.chart = "\(match.repository)/\(match.name)" }
+                let installed = ChartUpdates.Installed(release.chart.metadata)
+                let found = await ChartUpdates.check(all: ["": installed], indexes: snapshot.indexes)[""]
+                if flow.chart.isEmpty, let reference = found?.preferredReference { flow.chart = reference }
             }
         }
     }

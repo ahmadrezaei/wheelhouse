@@ -23,12 +23,18 @@ enum ActionSheet: Identifiable {
     case rollback(ResourceTarget)
     case deleteOptions(ResourceTarget)
     case drain(ResourceTarget)
+    #if os(macOS)
+    case debugContainer(ResourceTarget)
+    #endif
     var id: String {
         switch self {
         case .scale(let t): "scale-\(t.id)"
         case .rollback(let t): "rollback-\(t.id)"
         case .deleteOptions(let t): "delete-\(t.id)"
         case .drain(let t): "drain-\(t.id)"
+        #if os(macOS)
+        case .debugContainer(let t): "debug-\(t.id)"
+        #endif
         }
     }
 }
@@ -131,6 +137,9 @@ final class ActionHost {
     func scale(_ t: ResourceTarget) { sheet = .scale(t) }
     func rollback(_ t: ResourceTarget) { sheet = .rollback(t) }
     func drain(_ t: ResourceTarget) { sheet = .drain(t) }
+    #if os(macOS)
+    func debugContainer(_ t: ResourceTarget) { sheet = .debugContainer(t) }
+    #endif
     func delete(_ t: ResourceTarget) {
         switch t.kind.kind {
         case "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob": sheet = .deleteOptions(t)
@@ -301,6 +310,7 @@ struct ActionHostModifier: ViewModifier {
     @Environment(ClusterRegistry.self) private var registry
     #if os(macOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppRouter.self) private var router: AppRouter?
     #endif
 
     func body(content: Content) -> some View {
@@ -311,6 +321,9 @@ struct ActionHostModifier: ViewModifier {
                 case .rollback(let t): RollbackSheet(host: host, target: t)
                 case .deleteOptions(let t): DeleteOptionsSheet(host: host, target: t)
                 case .drain(let t): DrainSheet(host: host, target: t)
+                #if os(macOS)
+                case .debugContainer(let t): DebugContainerSheet(pod: t.ref(host.session.id), router: router)
+                #endif
                 }
             }
             .confirmSheet($host.confirm)

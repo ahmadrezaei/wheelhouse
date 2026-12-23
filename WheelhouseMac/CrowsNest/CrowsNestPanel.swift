@@ -51,6 +51,7 @@ struct CrowsNestPanel: View {
                 header
                 attention
                 clusters
+                CrowsNestCertificates(registry: registry)
                 beacon
                 Divider()
                 footer

@@ -6,6 +6,7 @@ import WheelhouseKit
 enum FeatureID: String, CaseIterable, Hashable, Sendable {
     case moorings, deckTerminal, chartRoom, survey, tides, landfall, firstMate, beacon, rigging
     case compass, rail, crowsNest, activity
+    case logbook, drydock, spyglass, cargo   // M15
 }
 
 /// A node a feature adds to the sidebar tree of every cluster (ARCHITECTURE-MAC §12.5). Feature groups (Chart Room, Tides,
@@ -74,6 +75,10 @@ enum FeatureRegistry {
         FeatureDescriptor(RailFeature.self),
         FeatureDescriptor(CrowsNestFeature.self),
         FeatureDescriptor(ActivityFeature.self),
+        FeatureDescriptor(LogbookFeature.self),
+        FeatureDescriptor(DrydockFeature.self),
+        FeatureDescriptor(SpyglassFeature.self),
+        FeatureDescriptor(CargoFeature.self),
     ]
 
     /// Features whose milestone has passed its exit criteria and may ship in a Distribution build. Edited when a milestone

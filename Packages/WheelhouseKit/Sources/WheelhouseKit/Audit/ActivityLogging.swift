@@ -13,9 +13,11 @@ public struct ActivityEntry: Codable, Hashable, Sendable {
     public var result: String
     /// Command line as reported by the user's shell ("reported by your shell"), terminal origin only.
     public var commandLine: String?
+    /// The namespace of ``object``; nil for cluster-scoped objects, and for entries that never said.
+    public var namespace: String?
 
     public init(time: Date = Date(), cluster: ClusterID? = nil, origin: ChangeOrigin = .ui, verb: String, object: String? = nil,
-                result: String, commandLine: String? = nil) {
+                result: String, commandLine: String? = nil, namespace: String? = nil) {
         self.time = time
         self.cluster = cluster
         self.origin = origin
@@ -23,6 +25,7 @@ public struct ActivityEntry: Codable, Hashable, Sendable {
         self.object = object
         self.result = result
         self.commandLine = commandLine
+        self.namespace = namespace
     }
 }
 

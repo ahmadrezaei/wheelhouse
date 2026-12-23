@@ -20,6 +20,9 @@ private struct DetailScreen: View {
     let session: ClusterSession
     let ref: ResourceRef
     @Environment(AppRouter.self) private var router
+    #if os(macOS)
+    @Environment(\.paneDestinationPusher) private var logbookPusher
+    #endif
     @State private var host: ActionHost
     @State private var fetched: Unstructured?
     @State private var loadError: KubeError?
@@ -150,6 +153,10 @@ private struct DetailScreen: View {
             let running = ctx.summary.status == .healthy && !ctx.summary.isCordoned && (ctx.summary.statusText == "Running")
             if !session.config.readOnly || session.config.allowExecInReadOnly { a.append(GlassAction("Shell", symbol: "apple.terminal", isEnabled: running) { router.push(.shell(ref, container: nil)) }) }
             if !session.config.readOnly || session.config.allowExecInReadOnly { a.append(GlassAction("Forward", symbol: "arrow.left.arrow.right") { router.forward(ref) }) }
+            #if os(macOS)
+            if session.config.allowsPodFiles { a.append(GlassAction("Files", symbol: "folder") { router.browseFiles(ref) }) }
+            if mutable { a.append(GlassAction("Debug", symbol: "ladybug") { host.debugContainer(t) }) }
+            #endif
             a.append(yaml())
             if mutable { a.append(GlassAction("Delete", symbol: "trash", role: .destructive) { host.delete(t) }) }
         case "Deployment":
@@ -192,6 +199,12 @@ private struct DetailScreen: View {
                 Button { Pasteboard.copy(ref.name) } label: { Label("Copy Name", systemImage: "doc.on.doc") }
                 if ref.kind != .secret { Button { Pasteboard.copy(ResourceExport.yaml(object.raw)) } label: { Label("Copy YAML", systemImage: "doc.on.clipboard") } }
                 Button { router.push(.yaml(ref)) } label: { Label("View YAML", systemImage: "curlybraces") }
+                #if os(macOS)
+                if LogbookEntryPoints.supports(ref.kind), let logbookPusher {
+                    Button { logbookPusher.push(LogbookEntryPoints.destination(for: ref)) } label: { Label(LogbookEntryPoints.title, systemImage: LogbookEntryPoints.symbol) }
+                }
+                if SpyglassOpener.offers(ref) { Button { SpyglassOpener.open(ref) } label: { Label("Compare with…", systemImage: "rectangle.split.2x1") } }
+                #endif
                 if ref.kind.kind == "Deployment", host.canMutate {
                     let t = ResourceTarget(kind: ref.kind, object: object)
                     Button { host.pauseRollout(t) } label: { Label(t.isPaused ? "Resume Rollout" : "Pause Rollout", systemImage: t.isPaused ? "play.circle" : "pause.circle") }

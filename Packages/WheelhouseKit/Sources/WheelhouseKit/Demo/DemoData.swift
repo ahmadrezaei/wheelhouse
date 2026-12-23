@@ -205,6 +205,10 @@ struct DemoDataBuilder {
         podLabels["pod-template-hash"] = name.split(separator: "-").dropLast().last.map(String.init) ?? ""
         var spec = podSpec(w)
         if case .pending = state {} else { spec["nodeName"] = .string(node) }
+        // The sample claims that have a workload are mounted by it, so Volume Usage has numbers to show.
+        if let claim = w.name == "prometheus-k8s" ? "prometheus-data-\(name)" : (w.name == "jellyfin" ? "jellyfin-config" : nil) {
+            spec["volumes"] = [["name": "data", "persistentVolumeClaim": ["claimName": .string(claim)]]]
+        }
         let age: TimeInterval
         if case .pending = state { age = 17 * 60 } else if case .crashLoopOOM = state { age = 86_400 * 2 } else { age = 3600 * Double(2 + Int(rng.next() % 300)) }
         var status: [String: JSONValue] = [:]
@@ -268,6 +272,12 @@ struct DemoDataBuilder {
     mutating func addSecret(_ name: String, ns: String, type: String = "Opaque", keys: [String]) {
         var data: [String: JSONValue] = [:]
         for k in keys { data[k] = .string(Data("demo-\(k)-value".utf8).base64EncodedString()) }
+        // Drydock reads the public certificate of a TLS Secret, so the sample holds one that can be read.
+        if keys.contains("tls.crt") {
+            let pem = DemoCertificate.pem(subject: "shop.example.com", issuer: "Demo CA", dnsNames: ["shop.example.com"],
+                                          notBefore: Date().addingTimeInterval(-86_400 * 66), notAfter: Date().addingTimeInterval(86_400 * 24))
+            data["tls.crt"] = .string(Data(pem.utf8).base64EncodedString())
+        }
         add(.secret, ["metadata": meta(name, ns: ns, age: 86_400 * 30), "type": .string(type), "data": .object(data)])
     }
 

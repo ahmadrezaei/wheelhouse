@@ -101,6 +101,7 @@ public final class BeaconHub: Sendable {
     private let socketURL: URL
     private let approver: any BeaconApproving
     private let authenticator: any BeaconAuthenticating
+    private let extensions: [any ToolboxExtensionProviding]
     private let changes: (any BeaconChangeHandling)?
     private let activity: any ActivityLogging
     private let isLocked: @Sendable () -> Bool
@@ -115,7 +116,7 @@ public final class BeaconHub: Sendable {
     private let helloTimeout: TimeInterval
 
     public init(store: BeaconClientStore, source: any ToolboxClusterSource, socketURL: URL, verifier: any BeaconPeerVerifying,
-                approver: any BeaconApproving, authenticator: any BeaconAuthenticating, changes: (any BeaconChangeHandling)? = nil,
+                approver: any BeaconApproving, authenticator: any BeaconAuthenticating, extensions: [any ToolboxExtensionProviding] = [], changes: (any BeaconChangeHandling)? = nil,
                 activity: any ActivityLogging = NoopActivityLog(), isLocked: @escaping @Sendable () -> Bool = { false },
                 clock: @escaping @Sendable () -> Date = { Date() }, helloTimeout: TimeInterval = 5,
                 limiterFactory: @escaping @Sendable () -> BeaconLimiter = { BeaconLimiter() }) {
@@ -125,6 +126,7 @@ public final class BeaconHub: Sendable {
         self.verifier = verifier
         self.approver = approver
         self.authenticator = authenticator
+        self.extensions = extensions
         self.changes = changes
         self.activity = activity
         self.isLocked = isLocked
@@ -253,7 +255,7 @@ public final class BeaconHub: Sendable {
                 if status == .stopped { return .stopped }
                 return self.isLocked() ? .locked : status
             },
-            changes: changes, pending: pending, activity: activity,
+            extensions: extensions, changes: changes, pending: pending, activity: activity,
             onInitialize: { [weak self] name, _ in self?.initialized(entry, name: name) })
         let session = MCPSession(handler: handler, limiter: limiter) { connection.send($0) }
         entry.sessionBox.withLock { $0 = session }

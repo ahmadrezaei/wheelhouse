@@ -74,14 +74,17 @@ extension LiveKubeClient {
 /// Validation of everything that becomes part of a service-proxy URL, so a stored or typed value can never retarget the request.
 public enum ProxyTarget {
     public static func isDNSLabel(_ s: String) -> Bool {
-        guard (1...63).contains(s.count), let f = s.first, let l = s.last, f != "-", l != "-" else { return false }
-        return s.allSatisfy { ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") || $0 == "-" }
+        // Bytes, not characters: `q` with a combining mark compares as a letter between `a` and `z`.
+        let bytes = s.utf8, hyphen = UInt8(ascii: "-")
+        guard (1...63).contains(bytes.count), bytes.first != hyphen, bytes.last != hyphen else { return false }
+        return bytes.allSatisfy { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == hyphen }
     }
 
     /// A port number (1-65535) or an IANA service name (at most 15 characters, lowercase letters, digits and hyphens, one letter).
     public static func isPort(_ s: String) -> Bool {
-        if !s.isEmpty, s.allSatisfy(\.isASCII), s.allSatisfy(\.isNumber) { return Int(s).map { (1...65535).contains($0) } ?? false }
-        return s.count <= 15 && isDNSLabel(s) && s.contains { $0 >= "a" && $0 <= "z" } && !s.contains("--")
+        let bytes = s.utf8
+        if !bytes.isEmpty, bytes.allSatisfy({ (0x30...0x39).contains($0) }) { return Int(s).map { (1...65535).contains($0) } ?? false }
+        return bytes.count <= 15 && isDNSLabel(s) && bytes.contains { (0x61...0x7A).contains($0) } && !s.contains("--")
     }
 
     /// `service` may carry a scheme prefix: `https:argocd-server`.

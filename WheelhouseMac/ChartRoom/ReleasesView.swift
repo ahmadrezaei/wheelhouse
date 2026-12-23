@@ -40,14 +40,23 @@ struct ReleasesView: View {
     @State private var flow: HelmFlowModel?
     @Environment(MacAppEnvironment.self) private var env
     @Environment(\.chartRoomCapabilities) private var capabilities
+    @Environment(\.paneIsVisible) private var isVisible
+
+    private struct ResolveID: Equatable { var visible: Bool; var repositories: Bool; var loaded: Date? }
 
     var body: some View {
         VStack(spacing: 0) {
             toolbar
             Divider()
+            if model.hasRepositories { ChartUpdateBar(model: model) }
             content
         }
         .task(id: model.scope) { await model.load() }
+        .task(id: isVisible) { if isVisible { model.beginVisit(); await model.loadRepositories() } }
+        // Decoding costs memory, so it happens only when there is something to compare with and somebody is looking.
+        .task(id: ResolveID(visible: isVisible, repositories: model.hasRepositories, loaded: model.loadedAt)) {
+            if isVisible, model.hasRepositories { await model.resolveCharts() }
+        }
         .sheet(item: $flow, onDismiss: { Task { await model.load() } }) { HelmFlowSheet(model: $0) }
         .onReceive(NotificationCenter.default.publisher(for: HelmFlowModel.didChangeRelease)) { _ in Task { await model.load() } }
         .accessibilityIdentifier("chartroom-releases")
@@ -165,6 +174,10 @@ struct ReleasesView: View {
             }.width(min: 140, ideal: 200)
             TableColumn("Namespace") { r in Text(r.namespace).foregroundStyle(.secondary) }.width(min: 90, ideal: 130)
             TableColumn("Chart") { r in Text(model.chartInfo[r.id]?.chart ?? "—").foregroundStyle(.secondary) }.width(min: 120, ideal: 170)
+            if model.hasRepositories {
+                TableColumn("Update") { r in ChartUpdateCell(result: model.updates[r.id], installed: model.chartInfo[r.id]?.installed?.version, unreadable: model.unreadable.contains(r.id)) }
+                    .width(min: 110, ideal: 170)
+            }
             TableColumn("App version") { r in Text(model.chartInfo[r.id].flatMap { $0.appVersion.isEmpty ? nil : $0.appVersion } ?? "—").foregroundStyle(.secondary) }
                 .width(min: 80, ideal: 100)
             TableColumn("Rev") { r in Text("\(r.current.revision)").monospacedDigit() }.width(40)

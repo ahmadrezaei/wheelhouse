@@ -642,6 +642,9 @@ struct PVCSections: View {
             if let pv = o.string("spec.volumeName") { ObjectLink(ref: ctx.ref(.persistentVolume, pv), subtitle: "Bound volume") }
             if let m = o.string("spec.volumeMode") { KV("Volume mode", m) }
         }
+        #if os(macOS)
+        VolumeUsageCard(ctx: ctx)
+        #endif
         UsedByPodsCard(ctx: ctx)
         ConditionsCard(conditions: o.conditions())
     }

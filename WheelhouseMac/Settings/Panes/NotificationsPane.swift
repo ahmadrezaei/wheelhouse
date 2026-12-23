@@ -31,6 +31,7 @@ struct NotificationsPane: View {
                 Toggle("Node NotReady", isOn: rule(.nodeNotReady))
                 Toggle("Failed Jobs", isOn: rule(.jobFailed))
                 Toggle("Cluster unreachable", isOn: rule(.unreachable))
+                CertificateAlertToggle()
             }
             .disabled(!preferences.alertsEnabled)
             Section("Clusters") {

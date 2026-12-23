@@ -145,7 +145,7 @@ public actor DemoKubeClient: KubeClientProtocol {
         kinds.append(.podMetrics); kinds.append(.nodeMetrics)
         return DiscoveryInfo(resources: kinds.map {
             APIResource(name: $0.plural, singularName: $0.kind.lowercased(), namespaced: $0.namespaced, kind: $0.kind, verbs: verbs, shortNames: nil, group: $0.group, version: $0.version)
-        })
+        }, groupVersions: Array(Set(kinds.map(\.apiVersion))).sorted())
     }
 
     // MARK: Reads

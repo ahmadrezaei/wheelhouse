@@ -44,7 +44,7 @@ final class MacAppEnvironment {
     // end M5a
     // M12: Beacon (MCP over a Unix socket). Created on first use; it listens only after the person turns it on and authenticates.
     @ObservationIgnored private(set) lazy var beacon: BeaconModel = {
-        let model = BeaconModel(registry: registry, paths: paths, activity: activity, gateActive: gateActive, lock: lock)
+        let model = BeaconModel(registry: registry, paths: paths, activity: activity, gateActive: gateActive, lock: lock, helm: HelmToolbox.liveRunner(self))
         BeaconModelHub.shared.model = model
         return model
     }()
@@ -102,7 +102,8 @@ final class MacAppEnvironment {
         // M14a: the widget snapshot follows the health checks that already run.
         self.widgetSnapshots = MacWidgetSnapshotWriter.live(registry: registry)
         let widgetSnapshots = self.widgetSnapshots
-        self.alerts.didCheck = { widgetSnapshots.consider() }
+        _ = CertificateAlerts.shared   // observes cluster removal from the start
+        self.alerts.didCheck = { widgetSnapshots.consider(); CertificateAlerts.shared.consider(registry: registry) }
         // A cluster removed or changed, or Demo mode toggled: write at once (never the demo fleet), without waiting for a check.
         // Deferred one turn: the registry posts this before it flips its own state.
         NotificationCenter.default.addObserver(forName: ClusterEvents.invalidated, object: nil, queue: .main) { _ in
@@ -114,6 +115,7 @@ final class MacAppEnvironment {
                                              sidebarFactory: { SidebarModel(provider: RegistrySidebarProvider(registry: registry)) })
         let lock = self.lock
         self.workspace.isLocked = { lock.isLocked }
+        SpyglassOpener.workspace = self.workspace   // M15: "Compare with…" on resource rows and details
         let workspace = self.workspace
         energy.trimSidebars = { workspace.allModels.forEach { $0.sidebarIfCreated?.trimCaches() } }
         energy.releaseHiddenWindowContent = { workspace.allModels.forEach { $0.releaseContentNow() } }
@@ -342,7 +344,7 @@ final class MacAppEnvironment {
     // M14a: Crow's Nest checks feed the widget snapshot; the perf report still publishes only in a development build.
     func wireFleetTick(snapshots: MacWidgetSnapshotWriter? = nil, publish: @escaping @MainActor () -> Void = { PeriodicReport.publish(.shared) }) {
         let widgetSnapshots = snapshots ?? widgetSnapshots, publishReport = gateActive
-        fleet.didTick = { widgetSnapshots.consider(); if publishReport { publish() } }
+        fleet.didTick = { [registry] in widgetSnapshots.consider(); CertificateAlerts.shared.consider(registry: registry); if publishReport { publish() } }
     }
     // end M14a
 

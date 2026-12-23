@@ -13,6 +13,7 @@ public enum AlertKeys {
     public static let quietStartMinutes = "alertQuietStartMinutes"   // Int minutes after midnight, default 1320 (22:00)
     public static let quietEndMinutes = "alertQuietEndMinutes"       // Int minutes after midnight, default 420 (07:00)
     public static let disabledClusterIDs = "alertDisabledClusterIDs" // [String]; clusters opted out (default: all opted in)
+    public static let certificates = "alertRuleCertificates"         // Bool, default true (Mac only)
 }
 
 public enum AlertRule: String, Codable, Sendable, CaseIterable {

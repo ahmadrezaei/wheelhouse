@@ -144,10 +144,18 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS activity (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             time REAL NOT NULL, cluster TEXT, origin TEXT NOT NULL, origin_label TEXT NOT NULL,
-            verb TEXT NOT NULL, object TEXT, result TEXT NOT NULL, command_line TEXT);
+            verb TEXT NOT NULL, object TEXT, result TEXT NOT NULL, command_line TEXT, namespace TEXT);
         CREATE INDEX IF NOT EXISTS activity_time ON activity(time);
         """
         guard sqlite3_exec(handle, schema, nil, nil, nil) == SQLITE_OK else { sqlite3_close(handle); openFailed = true; return nil }
+        // Databases written before entries had a namespace: add the column; their rows keep NULL.
+        if scalar(handle, "SELECT COUNT(*) FROM pragma_table_info('activity') WHERE name = 'namespace'") == 0 {
+            guard sqlite3_exec(handle, "ALTER TABLE activity ADD COLUMN namespace TEXT", nil, nil, nil) == SQLITE_OK else {
+                sqlite3_close(handle)
+                openFailed = true
+                return nil
+            }
+        }
         db = handle
         prune(handle)
         return handle
@@ -178,7 +186,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
 
     private func insert(_ entry: ActivityEntry, into db: OpaquePointer) {
         var stmt: OpaquePointer?
-        let sql = "INSERT INTO activity (time, cluster, origin, origin_label, verb, object, result, command_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        let sql = "INSERT INTO activity (time, cluster, origin, origin_label, verb, object, result, command_line, namespace) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_double(stmt, 1, entry.time.timeIntervalSince1970)
@@ -189,6 +197,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         bind(stmt, 6, entry.object)
         bind(stmt, 7, entry.result)
         bind(stmt, 8, entry.commandLine)
+        bind(stmt, 9, entry.namespace)
         sqlite3_step(stmt)
     }
 
@@ -211,7 +220,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         if let since = query.since { clauses.append("time >= ?"); times.append(since.timeIntervalSince1970) }
         let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !search.isEmpty {
-            let columns = ["verb", "object", "result", "cluster", "origin_label", "command_line"]
+            let columns = ["verb", "object", "result", "cluster", "origin_label", "command_line", "namespace"]
             clauses.append("(" + columns.map { "\($0) LIKE ? ESCAPE '\\'" }.joined(separator: " OR ") + ")")
             let escaped = search.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
             texts.append(contentsOf: Array(repeating: "%\(escaped)%", count: columns.count))
@@ -237,12 +246,12 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         if let since = query.since { clauses.append("time >= ?"); times.append(since.timeIntervalSince1970) }
         let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !search.isEmpty {
-            let columns = ["verb", "object", "result", "cluster", "origin_label", "command_line"]
+            let columns = ["verb", "object", "result", "cluster", "origin_label", "command_line", "namespace"]
             clauses.append("(" + columns.map { "\($0) LIKE ? ESCAPE '\\'" }.joined(separator: " OR ") + ")")
             let escaped = search.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
             texts.append(contentsOf: Array(repeating: "%\(escaped)%", count: columns.count))
         }
-        let sql = "SELECT id, time, cluster, origin, verb, object, result, command_line FROM activity"
+        let sql = "SELECT id, time, cluster, origin, verb, object, result, command_line, namespace FROM activity"
             + (clauses.isEmpty ? "" : " WHERE " + clauses.joined(separator: " AND ")) + " ORDER BY time DESC, id DESC LIMIT ?"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -258,7 +267,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
             func text(_ column: Int32) -> String? { sqlite3_column_text(stmt, column).map { String(cString: $0) } }
             let origin = text(3).flatMap { try? JSONDecoder().decode(ChangeOrigin.self, from: Data($0.utf8)) } ?? .ui
             let entry = ActivityEntry(time: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1)), cluster: text(2), origin: origin, verb: text(4) ?? "",
-                                      object: text(5), result: text(6) ?? "", commandLine: text(7))
+                                      object: text(5), result: text(6) ?? "", commandLine: text(7), namespace: text(8))
             rows.append(ActivityRecord(id: sqlite3_column_int64(stmt, 0), entry: entry))
         }
         return rows
@@ -280,7 +289,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         }
     }
 
-    static let csvHeader = ["time", "cluster", "origin", "verb", "object", "result", "command line (reported by your shell)"]
+    static let csvHeader = ["time", "cluster", "origin", "verb", "object", "result", "command line (reported by your shell)", "namespace"]
 
     /// CSV for spreadsheets: fields with commas, quotes or line breaks are quoted, and a cell that a spreadsheet would read as a
     /// formula (`=`, `+`, `-`, `@`, tab, carriage return at the start) gets a leading apostrophe.
@@ -295,7 +304,7 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
         var lines = [csvHeader.joined(separator: ",")]
         for r in records {
             let e = r.entry
-            lines.append([iso.string(from: e.time), e.cluster, label(for: e.origin), e.verb, e.object, e.result, e.commandLine].map(cell).joined(separator: ","))
+            lines.append([iso.string(from: e.time), e.cluster, label(for: e.origin), e.verb, e.object, e.result, e.commandLine, e.namespace].map(cell).joined(separator: ","))
         }
         return lines.joined(separator: "\n") + "\n"
     }
@@ -303,11 +312,11 @@ public final class ActivityLog: ActivityLogging, @unchecked Sendable {
     /// JSON array, oldest first as given.
     public static func json(_ records: [ActivityRecord]) throws -> Data {
         struct Row: Encodable {
-            var time: String; var cluster: String?; var origin: String; var verb: String; var object: String?; var result: String; var commandLine: String?
+            var time: String; var cluster: String?; var origin: String; var verb: String; var object: String?; var result: String; var commandLine: String?; var namespace: String?
         }
         let iso = ISO8601DateFormatter()
         let rows = records.map { Row(time: iso.string(from: $0.entry.time), cluster: $0.entry.cluster, origin: label(for: $0.entry.origin), verb: $0.entry.verb,
-                                     object: $0.entry.object, result: $0.entry.result, commandLine: $0.entry.commandLine) }
+                                     object: $0.entry.object, result: $0.entry.result, commandLine: $0.entry.commandLine, namespace: $0.entry.namespace) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(rows)

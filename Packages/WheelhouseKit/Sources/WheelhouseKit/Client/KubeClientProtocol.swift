@@ -16,11 +16,15 @@ public struct ListOptions: Hashable, Sendable {
     public var fieldSelector: String?
     public var limit: Int?
     public var resourceVersion: String?
-    public init(labelSelector: String? = nil, fieldSelector: String? = nil, limit: Int? = nil, resourceVersion: String? = nil) {
+    /// `metadata.continue` of the previous page.
+    public var continueToken: String?
+    public init(labelSelector: String? = nil, fieldSelector: String? = nil, limit: Int? = nil, resourceVersion: String? = nil,
+                continueToken: String? = nil) {
         self.labelSelector = labelSelector
         self.fieldSelector = fieldSelector
         self.limit = limit
         self.resourceVersion = resourceVersion
+        self.continueToken = continueToken
     }
 }
 
@@ -190,10 +194,14 @@ public struct APIResource: Codable, Hashable, Sendable {
 public struct DiscoveryInfo: Codable, Hashable, Sendable {
     public var fetchedAt: Date
     public var resources: [APIResource]
+    /// Every `group/version` the server serves (`v1` for the core group), not only the preferred ones that `resources` lists.
+    /// Nil when the client does not report it.
+    public var groupVersions: [String]?
 
-    public init(fetchedAt: Date = Date(), resources: [APIResource]) {
+    public init(fetchedAt: Date = Date(), resources: [APIResource], groupVersions: [String]? = nil) {
         self.fetchedAt = fetchedAt
         self.resources = resources
+        self.groupVersions = groupVersions
     }
 
     /// Top-level resources (no subresources like `pods/log`).
@@ -253,12 +261,17 @@ public protocol KubeClientProtocol: Sendable {
     /// One page of the Compass index: name, namespace, labels and first owner only. Annotations and every other field are never decoded
     /// (an applied Secret carries its whole data in `last-applied-configuration`). `continueToken` continues a previous page.
     func listCompassPage(kind: ResourceKind, namespace: String?, continueToken: String?, limit: Int) async throws -> CompassMetadataPage
+    /// One page of names and `managedFields` writes (manager, time, status-only or not), metadata-only (M15 Logbook).
+    func listEditRecords(kind: ResourceKind, namespace: String?, continueToken: String?, limit: Int) async throws -> EditRecordPage
     /// Any HTTP method through the API server service proxy (generalised ``proxyGET(namespace:service:port:path:query:)``).
     func proxyRequest(method: String, namespace: String, service: String, port: String, path: String, query: [String: String],
                       headers: [String: String], body: Data?) async throws -> ProxyResponse
 
     /// GET of an OpenAPI v3 document: `/openapi/v3` or `/openapi/v3/<group-version>[?hash=…]` (M7). Any other path is refused.
     func openAPIDocument(path: String) async throws -> Data
+
+    /// A fixed set of read-only telemetry documents that are not API objects (M15). See ``ClusterTelemetry``.
+    func telemetry(_ request: ClusterTelemetry) async throws -> Data
 
     /// Runs the asynchronous part of authentication (an exec credential plugin) before the synchronous socket builders below.
     /// `ExecSession.start` and the port-forward pump call it first. Default: no-op.
@@ -329,6 +342,9 @@ public extension KubeClientProtocol {
     func openAPIDocument(path: String) async throws -> Data {
         throw KubeError.unsupported("OpenAPI schemas are not available for this client.")
     }
+    func telemetry(_ request: ClusterTelemetry) async throws -> Data {
+        throw KubeError.unsupported("Telemetry is not available for this client.")
+    }
     func listMetadata(kind: ResourceKind, namespace: String?, labelSelector: String?, limit: Int?) async throws -> ObjectMetadataList {
         throw KubeError.unsupported("Metadata-only listing is not available for this client.")
     }
@@ -336,6 +352,9 @@ public extension KubeClientProtocol {
     /// falls back to a full list for it.
     func listCompassPage(kind: ResourceKind, namespace: String?, continueToken: String?, limit: Int) async throws -> CompassMetadataPage {
         throw KubeError.unsupported("Metadata-only paging is not available for this client.")
+    }
+    func listEditRecords(kind: ResourceKind, namespace: String?, continueToken: String?, limit: Int) async throws -> EditRecordPage {
+        throw KubeError.unsupported("Edit times are not available for this cluster.")
     }
     func proxyRequest(method: String, namespace: String, service: String, port: String, path: String, query: [String: String],
                       headers: [String: String], body: Data?) async throws -> ProxyResponse {

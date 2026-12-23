@@ -6,5 +6,5 @@ import WheelhouseKit
 enum ResourceRowExtensions {
     static var provider: ((ResourceRef, JSONValue) -> [KubeRowAction])?
 
-    static func actions(for ref: ResourceRef, raw: JSONValue) -> [KubeRowAction] { provider?(ref, raw) ?? [] }
+    static func actions(for ref: ResourceRef, raw: JSONValue) -> [KubeRowAction] { SpyglassOpener.rowActions(for: ref) + (provider?(ref, raw) ?? []) }
 }

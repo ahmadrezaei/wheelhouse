@@ -67,6 +67,10 @@ final class AppRouter {
     /// The Mac's per-pane launcher lives and dies with its router (typed `AnyObject` so iOS needn't know the type).
     @ObservationIgnored var portForwardHost: AnyObject?
 
+    // M15 Cargo: a pod's files open as a workspace destination, which only the Mac has. Set on every pane router; nil elsewhere.
+    @ObservationIgnored var podFilesOpener: (@MainActor (_ ref: ResourceRef) -> Void)?
+    func browseFiles(_ ref: ResourceRef) { podFilesOpener?(ref) }
+
     /// Port-forward a service or pod. `port` forwards that port, `configure` asks for the advanced form.
     func forward(_ ref: ResourceRef, port: Int? = nil, configure: Bool = false) {
         if let portForwardStarter { portForwardStarter(ref, port, configure) } else { push(.portForward(ref)) }

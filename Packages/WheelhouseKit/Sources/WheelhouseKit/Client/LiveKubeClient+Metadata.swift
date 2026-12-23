@@ -69,4 +69,45 @@ extension LiveKubeClient {
         }
         return CompassMetadataPage(items: items, continueToken: page.metadata?.continue.flatMap { $0.isEmpty ? nil : $0 })
     }
+
+    private struct EditPage: Decodable {
+        struct Item: Decodable {
+            struct Meta: Decodable {
+                struct Entry: Decodable {
+                    struct Ignored: Decodable { init(from decoder: Decoder) throws {} }
+                    var manager: String?
+                    var time: Date?
+                    var subresource: String?
+                    var fieldsV1: [String: Ignored]?
+                }
+                var name: String
+                var namespace: String?
+                var managedFields: [Entry]?
+            }
+            var metadata: Meta
+        }
+        struct ListInfo: Decodable { var `continue`: String? }
+        var metadata: ListInfo?
+        var items: [Item]?
+    }
+
+    /// One page of names and field-manager writes, for the Logbook. A metadata-only list, so a Secret's data is never sent, and
+    /// the decoder has no field for annotations.
+    public func listEditRecords(kind: ResourceKind, namespace: String?, continueToken: String?, limit: Int) async throws -> EditRecordPage {
+        var query: [(String, String)] = [("limit", String(limit))]
+        if let continueToken { query.append(("continue", continueToken)) }
+        var request = try makeRequest(path: kind.collectionPath(namespace: namespace), query: query)
+        request.setValue(Self.partialMetadataAccept, forHTTPHeaderField: "Accept")
+        let data = try await perform(request)
+        let page: EditPage
+        do { page = try KubeJSON.decoder.decode(EditPage.self, from: data) }
+        catch { throw KubeError.decoding(String(describing: error).prefix(300).description) }
+        let items = (page.items ?? []).map { item in
+            ObjectEditRecord(name: item.metadata.name, namespace: item.metadata.namespace, edits: (item.metadata.managedFields ?? []).map {
+                FieldEdit(manager: $0.manager ?? "", time: $0.time,
+                          statusOnly: FieldEdit.statusOnly(subresource: $0.subresource, fields: $0.fieldsV1.map { $0.keys.sorted() } ?? []))
+            })
+        }
+        return EditRecordPage(items: items, continueToken: page.metadata?.continue.flatMap { $0.isEmpty ? nil : $0 })
+    }
 }

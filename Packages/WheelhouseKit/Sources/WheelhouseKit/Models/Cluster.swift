@@ -77,6 +77,8 @@ public struct KubeEvent: KubeObject {
     public var eventTime: Date?
     public var source: Source?
     public var reportingComponent: String?
+    /// How often and when last a repeating new-style event was seen; `count` and `lastTimestamp` stay empty for those.
+    public var series: EventsV1Event.Series?
     public struct Source: Codable, Hashable, Sendable { public var component: String?; public var host: String? }
 
     public var isWarning: Bool { type == "Warning" }

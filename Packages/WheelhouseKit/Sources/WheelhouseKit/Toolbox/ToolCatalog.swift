@@ -9,18 +9,19 @@ public enum ReadTool: String, CaseIterable, Sendable {
     case getEvents = "get_events"
     case getMetrics = "get_metrics"
     case describeOwnerChain = "describe_owner_chain"
-    /// First Mate's single Helm tool (Beacon uses the two below). Stubbed until M6a.
+    /// First Mate's single Helm tool (Beacon uses the two below).
     case helmRelease = "helm_release"
     case helmListReleases = "helm_list_releases"
     case helmGetRelease = "helm_get_release"
-    /// Stubbed until M9.
     case gitopsStatus = "gitops_status"
-    /// Stubbed until M8a's findings are exposed to the toolbox.
     case surveyFindings = "survey_findings"
     case rbacCanI = "rbac_can_i"
     case search = "search"
-    /// Stubbed until M7's schema engine.
     case explainField = "explain_field"
+    case whatChanged = "what_changed"
+    case upgradeCheck = "upgrade_check"
+    case certificateExpiry = "certificate_expiry"
+    case volumeUsage = "volume_usage"
 
     /// True for tools that act on one cluster and so go through the permission gate for that cluster.
     public var isPerCluster: Bool { self != .listClusters && self != .search }
@@ -120,13 +121,17 @@ public enum ToolCatalog {
             object(["cluster": cluster, "kind": string("Kind or plural."), "name": string("Object name."), "namespace": namespace],
                    required: ["cluster", "kind", "name"])
         case .helmRelease, .helmGetRelease:
-            object(["cluster": cluster, "release": string("Release name."), "namespace": namespace], required: ["cluster", "release"])
+            object(["cluster": cluster, "release": string("Release name."), "namespace": namespace,
+                    "revision": integer("A stored revision (the current one by default).", min: 1, max: 1_000_000)], required: ["cluster", "release"])
         case .helmListReleases:
             object(["cluster": cluster, "namespace": namespace], required: ["cluster"])
         case .gitopsStatus:
-            object(["cluster": cluster, "namespace": namespace], required: ["cluster"])
+            object(["cluster": cluster, "namespace": namespace,
+                    "problems_only": ["type": "boolean", "description": "Only applications that are out of sync, unhealthy or suspended."]], required: ["cluster"])
         case .surveyFindings:
-            object(["cluster": cluster, "namespace": namespace], required: ["cluster"])
+            object(["cluster": cluster, "namespace": namespace,
+                    "severity": string("The least severe level to include.", enumValues: ["critical", "high", "medium", "low"]),
+                    "limit": integer("Maximum findings (at most 200, default 50), most severe first.", min: 1, max: 200)], required: ["cluster"])
         case .rbacCanI:
             object([
                 "cluster": cluster, "verb": string("Verb, for example get, list, patch, delete."), "resource": string("Plural resource name."),
@@ -142,6 +147,19 @@ public enum ToolCatalog {
         case .explainField:
             object(["cluster": cluster, "kind": string("Kind."), "path": string("Field path, for example spec.template.spec.containers.")],
                    required: ["cluster", "kind", "path"])
+        case .whatChanged:
+            object(["cluster": cluster, "namespace": namespace, "object_name": string("Only changes of this workload and what it owns."),
+                    "since_minutes": integer("How far back to look (at most 10080, default 180).", min: 1, max: 10_080),
+                    "limit": integer("Maximum entries (at most 200, default 50), newest first.", min: 1, max: 200)], required: ["cluster"])
+        case .upgradeCheck:
+            object(["cluster": cluster, "target_version": string("Kubernetes minor version to check against, for example 1.34. Default: the next minor version.")],
+                   required: ["cluster"])
+        case .certificateExpiry:
+            object(["cluster": cluster, "namespace": namespace,
+                    "within_days": integer("Only certificates that end within this many days (default 90).", min: 1, max: 3650)], required: ["cluster"])
+        case .volumeUsage:
+            object(["cluster": cluster, "namespace": namespace,
+                    "min_percent": integer("Only volumes at least this full (default 0).", min: 0, max: 100)], required: ["cluster"])
         }
     }
 
@@ -187,14 +205,18 @@ public enum ToolCatalog {
         case .getEvents: "List recent events in a cluster, optionally for one object."
         case .getMetrics: "Current CPU and memory use of nodes or pods from the metrics API."
         case .describeOwnerChain: "Follow ownerReferences from an object up to its top-level owner."
-        case .helmRelease: "Describe a Helm release (values masked). Not available yet."
-        case .helmListReleases: "List Helm releases. Not available yet."
-        case .helmGetRelease: "Get one Helm release (values masked). Not available yet."
-        case .gitopsStatus: "Summarise Flux or Argo CD state. Not available yet."
-        case .surveyFindings: "List security findings from Survey. Not available yet."
+        case .helmRelease: "Describe a Helm release: chart, status, history, the objects it created and its user-supplied values (masked)."
+        case .helmListReleases: "List Helm releases with status and revision, problems first."
+        case .helmGetRelease: "Get one Helm release: chart, status, history, the objects it created and its user-supplied values (masked)."
+        case .gitopsStatus: "List Flux and Argo CD applications with sync, health and revision, problems first."
+        case .surveyFindings: "List security findings about RBAC and workloads, most severe first. Findings the user accepted are counted, not listed."
         case .rbacCanI: "Ask whether the current identity may perform a verb on a resource (a SelfSubjectAccessReview)."
         case .search: "Search object names across all clusters you may read."
-        case .explainField: "Explain a field of a resource schema. Not available yet."
+        case .explainField: "Explain a field of a resource schema: type, description, allowed values and child fields."
+        case .whatChanged: "List what changed in a cluster, newest first: rollouts, Helm revisions, GitOps syncs, node changes and warnings. Start here when something broke."
+        case .upgradeCheck: "Find objects, Helm releases and API clients that use APIs which a newer Kubernetes version removes."
+        case .certificateExpiry: "List TLS certificates with their names and end dates, soonest first. Private keys are never returned."
+        case .volumeUsage: "List persistent volume claims with used and total space, fullest first."
         }
     }
 
