@@ -9,6 +9,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Updates for Wheelhouse for Mac. scripts/release-mac.sh regenerates this file with Sparkle's generate_appcast.</description>
         <language>en</language>
         <item>
+            <title>1.0.2</title>
+            <pubDate>Wed, 23 Dec 2026 14:07:45 -0800</pubDate>
+            <link>https://ahmadrezaei.github.io/wheelhouse/mac/</link>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink sparkle:edSignature="JyMfFTt3XORlXJdjKC4PHFVEyYLJGG+nFzs2ZLC4H7GDSB0QR6Qai4DODTESLZh0xv2RYXX5LFdyKWIGEkFlDw==" sparkle:length="3371">https://ahmadrezaei.github.io/wheelhouse/mac/notes/Wheelhouse-1.0.2.html</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.2/Wheelhouse-1.0.2.dmg" length="38047969" type="application/octet-stream" sparkle:edSignature="RcrRi1pvd35xN73RIx0cvedYFNhk7Skzk5QoEMmjy1lHdnE7BXbTvvcY+tuxE1KPOKT5UXeObCg30VXtkkxEBQ=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.2/Wheelhouse5-4.delta" sparkle:deltaFrom="4" length="4345846" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="L4kp6w/jV27oMq6YhiFjQlySfe2332SNf4LWP/s18RfZG+0zHH9RsKPNGiIGcH8VTJ5+JSF1eXt7rjdWwqsxAA=="/>
+                <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.2/Wheelhouse5-1.delta" sparkle:deltaFrom="1" length="4554190" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="AO7Yy8Aw7hUOlkOi021U+V2Q2gQYqFVOnBhYmumMXtDUGTWb0XXUVnxM5kzp4tTZJB5xSXFymjwUmog1t1QGAg=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>1.0.1</title>
             <pubDate>Sun, 29 Nov 2026 19:36:46 +0330</pubDate>
             <link>https://ahmadrezaei.github.io/wheelhouse/mac/</link>
@@ -16,7 +30,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
             <sparkle:releaseNotesLink sparkle:edSignature="RJx6GhGGYSO6E0LM6d+dVcH3tg0+de5Xt32546CZJsj6D4AFgZPfE2aTxZo1oeGDd0sbK4OsWlgVnTjkz0RaDQ==" sparkle:length="1114">https://ahmadrezaei.github.io/wheelhouse/mac/notes/Wheelhouse-1.0.1.html</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.1/Wheelhouse-1.0.1.dmg" length="36179394" type="application/octet-stream" sparkle:edSignature="4je8YGOb3idsmclTkExJcvuZAMFuZkVzq3PtMj+qBYgCtcpwbbr0SLJWSxYo82aEyMeKtX3aJFBQQLvJir5XBw=="/>
+            <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.2/Wheelhouse-1.0.1.dmg" length="36179394" type="application/octet-stream" sparkle:edSignature="4je8YGOb3idsmclTkExJcvuZAMFuZkVzq3PtMj+qBYgCtcpwbbr0SLJWSxYo82aEyMeKtX3aJFBQQLvJir5XBw=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.1/Wheelhouse4-1.delta" sparkle:deltaFrom="1" length="1933746" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="UyvQS+uidolIcTniJdzia6sJtRlOYVKo2s0Y3DfKCJV/Ki9VTxPUbWJoRGsTYom9Jp3jSaVwPycHN8STKxHGAA=="/>
             </sparkle:deltas>
@@ -28,11 +42,11 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:version>1</sparkle:version>
             <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.1/Wheelhouse-1.0.0.dmg" length="36113458" type="application/octet-stream" sparkle:edSignature="fj6R15wWxNC4Ol2eMI+5B9OoiRIxErsUImE1IUJd1BCmo616iE1HmoDmM/CZ74kqM6ajEZ3BSw2P3cHEH7wSAA=="/>
+            <enclosure url="https://github.com/ahmadrezaei/wheelhouse/releases/download/mac-v1.0.2/Wheelhouse-1.0.0.dmg" length="36113458" type="application/octet-stream" sparkle:edSignature="fj6R15wWxNC4Ol2eMI+5B9OoiRIxErsUImE1IUJd1BCmo616iE1HmoDmM/CZ74kqM6ajEZ3BSw2P3cHEH7wSAA=="/>
         </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: UvgdCcHscHWp8+uWf5yG4XORT2m1XyvbTC8pwvBnfkqAy3e/P3f52UymYe3nJjuGZGMhqFcqmGEKSiGXvNInDA==
-length: 2795
+edSignature: CrQkACFNVCJ4uZTsR+5XJmGeiKnNbqu8ACEAb25hle8LPi+MQeo1chaIJGi8G2zkP+Q0RefbKZmAbnU5VYXiDA==
+length: 4631
 -->
