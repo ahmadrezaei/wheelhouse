@@ -335,6 +335,42 @@ struct GrantScopeTests {
         #expect(GrantBody.createdName(body: big, headers: [.init(name: "Content-Type", value: "application/json")], pathNamespace: nil) == nil)
     }
 
+    @Test("Helm 4's protobuf release records are read as strictly")
+    func protobufBodyParsing() {
+        func field(_ number: UInt8, _ bytes: Data) -> Data {
+            var size: [UInt8] = [], n = bytes.count
+            repeat { size.append(UInt8(n & 0x7F) | (n > 0x7F ? 0x80 : 0)); n >>= 7 } while n > 0
+            return Data([number << 3 | 2] + size) + bytes
+        }
+        func field(_ number: UInt8, _ text: String) -> Data { field(number, Data(text.utf8)) }
+        func body(_ meta: Data, kind: String = "Secret", version: String = "v1", encoding: Data = field(3, "") + field(4, ""), extra: Data = Data()) -> Data {
+            Data([0x6B, 0x38, 0x73, 0x00]) + field(1, field(1, version) + field(2, kind))
+                + field(2, field(1, meta) + field(2, field(1, "release") + field(2, Data(repeating: 7, count: 300))) + extra) + encoding
+        }
+        func name(_ body: Data, ns: String? = "shop", extra: [HTTPRequestHead.Header] = []) -> CreatedName? {
+            GrantBody.createdName(body: body, headers: [.init(name: "Content-Type", value: "application/vnd.kubernetes.protobuf")] + extra, pathNamespace: ns)
+        }
+        let record = "sh.helm.release.v1.web.v3"
+        let meta = field(1, record) + field(2, "") + field(3, "shop") + Data([7 << 3, 0x81, 0x01])      // field 7 is a varint (generation)
+        #expect(name(body(meta)) == .name(record))
+        #expect(name(body(meta, kind: "ConfigMap")) == .name(record))
+        #expect(name(body(field(2, "g-"))) == .generateName("g-"))
+        #expect(name(body(meta), ns: "other") == nil, "another namespace than the path's")
+        #expect(name(body(field(1, "a") + field(1, "b"))) == nil, "a repeated name")
+        #expect(name(body(field(1, "a"), extra: field(1, field(1, "b")))) == nil, "a repeated metadata")
+        #expect(name(body(meta, encoding: field(3, "gzip"))) == nil)
+        #expect(name(body(meta, encoding: field(2, field(1, field(1, "b"))))) == nil, "a repeated object")
+        #expect(name(body(meta, kind: "Role")) == nil && name(body(meta, version: "v2")) == nil)
+        #expect(name(body(Data([1 << 3, 5]))) == nil, "a name that is not a string")
+        #expect(name(body(field(1, Data([0xFF])))) == nil, "not UTF-8")
+        #expect(name(body(Data())) == nil)
+        #expect(name(body(meta), extra: [.init(name: "Content-Encoding", value: "gzip")]) == nil)
+        #expect(name(Data(#"{"metadata":{"name":"a"}}"#.utf8)) == nil, "JSON under the wrong type")
+        let whole = body(meta)
+        for cut in 0..<whole.count - 4 { #expect(name(whole.prefix(cut)) == nil, "cut at \(cut)") }
+        #expect(name(whole + Data([0x12, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01])) == nil, "a length past the end")
+    }
+
     @Test("an object grant never covers a stream or proxy class")
     func objectGrantClass() throws {
         let (grants, _) = rig()
