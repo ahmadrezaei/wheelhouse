@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheelhouse for Mac 1.0.2</title>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<main>
+  <h1>Wheelhouse for Mac 1.0.2</h1>
+  <p>Eight new tools for running and upgrading clusters, and a security fix for Beacon. If you let an agent request changes through Beacon, please update.</p>
+
+  <h2>Security fix</h2>
+  <ul>
+    <li><strong>Beacon change results.</strong> After you confirmed a change that an agent asked for, the agent received the whole changed object, including passwords stored as plain environment variables. It now gets a short summary with secrets removed. Only agents you approved <em>and</em> allowed to request changes were affected, never on Production or read-only clusters. If you used this, consider changing passwords that such a workload keeps in plain environment variables.</li>
+  </ul>
+
+  <h2>New</h2>
+  <p>You find these under Operations in a cluster&rsquo;s sidebar, or in the menu of a pod or workload.</p>
+  <ul>
+    <li><strong>What Changed.</strong> One timeline of rollouts, edits, Helm releases, restarts, node problems and warnings, with possible causes next to a failure.</li>
+    <li><strong>Upgrade Check.</strong> Shows what to fix before a Kubernetes upgrade: removed APIs that are still in use, disruption budgets that would block a drain, and nodes that are too old. It knows API removals up to 1.38.</li>
+    <li><strong>Certificates.</strong> Lists TLS certificates with their end dates, and finds hosts a certificate does not cover. Clusters you have checked can notify you 14, 7 and 1 days before a certificate ends.</li>
+    <li><strong>Volume Usage.</strong> Shows how full each volume is, when its storage driver reports it.</li>
+    <li><strong>Compare Clusters.</strong> Compares two clusters or namespaces, down to the differences in one object. It changes nothing, and values that look like secrets are hidden.</li>
+    <li><strong>Pod Files.</strong> Browse, download and upload files in a running container, also by dragging. Uploads ask for confirmation.</li>
+    <li><strong>Debug Container.</strong> Opens a shell next to a container that has none, and stops by itself after the time you choose.</li>
+    <li><strong>Chart updates.</strong> Chart Room shows when one of your Helm repositories has a newer version of an installed chart.</li>
+    <li><strong>Beacon.</strong> Agents can now also read Helm releases, GitOps status, security findings and the new checks above, and Beacon offers ready-made prompts such as &ldquo;what broke&rdquo; and &ldquo;review upgrade&rdquo;.</li>
+  </ul>
+
+  <h2>Fixed</h2>
+  <ul>
+    <li><strong>Helm 4.</strong> Installing or upgrading a chart with Helm 4 could be refused by Wheelhouse&rsquo;s own guard. It now understands how Helm 4 saves its releases.</li>
+    <li><strong>Upgrading a chart.</strong> When two repositories have a chart with the same name, Upgrade could preselect the wrong one. It now leaves the choice to you when it is not sure.</li>
+  </ul>
+</main>
+</body>
+</html>
