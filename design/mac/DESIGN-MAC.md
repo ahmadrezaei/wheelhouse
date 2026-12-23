@@ -272,6 +272,10 @@ Cost monitoring has no group (owner decision).
 | M26 | Common states (unreachable, forbidden, TLS, credentials expired, exec plugin failed, source removed) | In place | (spec) |
 | M27 | Desktop & Notification Center widgets | WidgetKit | (iOS §9) |
 | M28 | App lock (Touch ID / password) | Overlay window | (iOS S26) |
+| M29 | **Logbook** ("What Changed"): timeline of a cluster, namespace or workload | Pane | ([M15](M15-OPERATIONS.md)) |
+| M30 | **Drydock**: Upgrade Check · Certificates · Volumes | Pane | ([M15](M15-OPERATIONS.md)) |
+| M31 | **Spyglass** ("Compare Clusters") | Pane | ([M15](M15-OPERATIONS.md)) |
+| M32 | **Cargo** (pod files) and the debug container sheet | Pane + sheet | ([M15](M15-OPERATIONS.md)) |
 
 ---
 
