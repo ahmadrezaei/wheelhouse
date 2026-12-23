@@ -258,14 +258,20 @@ cp "$NOTES" "$RELEASES/Wheelhouse-$VERSION.html"
 grep -q "sparkle-signatures" "$RELEASES/appcast.xml" || die "the generated appcast carries no EdDSA signature"
 grep -q "sparkle-sign-warning" "$RELEASES/Wheelhouse-$VERSION.html" && grep -Eq '<sparkle:releaseNotesLink[^>]*sparkle:edSignature=' "$RELEASES/appcast.xml" || die "the release notes were not signed"
 cp "$RELEASES/Wheelhouse-$VERSION.html" "$NOTES"      # publish the signed notes
+# generate_appcast points every item, older versions included, at this release's tag. So every file the feed names under this tag has
+# to be an asset of this release; otherwise the older entries would lead nowhere.
+ASSETS=()
+while IFS= read -r name; do
+  [ -f "$RELEASES/$name" ] || die "the appcast names $name, which is not in $RELEASES; download it from its GitHub release first"
+  ASSETS+=("$RELEASES/$name")
+done < <(grep -o "releases/download/mac-v$VERSION/[^\"]*" "$RELEASES/appcast.xml" | sed 's|.*/||' | sort -u)
+case " ${ASSETS[*]-} " in *"$DMG"*) ;; *) die "the appcast does not name Wheelhouse-$VERSION.dmg" ;; esac
 
 # ---------------------------------------------------------------------------------------------------------------------------- 10
 step "10  commit and push the release inputs, then the GitHub release"
 git add -A Wheelhouse.xcodeproj project.yml "docs/mac/notes/Wheelhouse-$VERSION.html"
 git commit -m "Prepare Wheelhouse for Mac $VERSION"
 git push origin main
-ASSETS=("$DMG")
-for d in "$RELEASES"/*.delta; do [ -e "$d" ] && ASSETS+=("$d"); done
 NOTES_MD="$BUILD/notes.md"
 printf 'Wheelhouse for Mac %s (build %s)\n\nRelease notes: %s/notes/Wheelhouse-%s.html\n' "$VERSION" "$BUILDNUM" "$PAGES_BASE" "$VERSION" > "$NOTES_MD"
 gh release create "mac-v$VERSION" "${ASSETS[@]}" --target "$(git rev-parse HEAD)" --title "Wheelhouse for Mac $VERSION" \
